@@ -54,30 +54,31 @@ export interface CanvasObject {
   id: string;
   type: string;
   layerId: string;
-  position: Point;
-  rotation: number;
+  x: number;
+  y: number;
+  rotation?: number;
   selected: boolean;
   locked: boolean;
   visible: boolean;
-}
-
-// Wire/connection object
-export interface WireObject extends CanvasObject {
-  type: 'wire';
-  points: Point[];
-  width: number;
-  color: string;
+  // Additional properties for different object types
+  text?: string;
+  fontSize?: number;
+  reference?: string;
+  value?: string;
+  netName?: string;
+  // Wire-specific properties
+  points?: Point[];
+  width?: number;
+  color?: string;
   net?: string;
-}
-
-// Component instance on canvas
-export interface ComponentInstance extends CanvasObject {
-  type: 'component';
-  componentId: string;
-  reference: string;
-  value: string;
+  // Component-specific properties
+  componentId?: string;
   footprint?: string;
-  pins: PinConnection[];
+  pins?: PinConnection[];
+  // Text-specific properties
+  fontFamily?: string;
+  // Junction-specific properties
+  radius?: number;
 }
 
 // Pin connection info
@@ -90,18 +91,11 @@ export interface PinConnection {
 // Text/label object
 export interface TextObject extends CanvasObject {
   type: 'text';
-  text: string;
-  fontSize: number;
-  fontFamily: string;
-  color: string;
 }
 
 // Junction/node object
 export interface JunctionObject extends CanvasObject {
   type: 'junction';
-  radius: number;
-  color: string;
-  net?: string;
 }
 
 // Canvas event handlers
