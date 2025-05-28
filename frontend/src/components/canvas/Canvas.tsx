@@ -4,13 +4,17 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { Grid } from './Grid';
 import { CanvasMode } from '../../types/canvas';
+import type { ComponentResponse } from '../../types/api';
+import { WireRenderer, useWireTool } from '../tools/WireTool';
+import { ComponentRenderer, useComponentTool } from '../tools/ComponentTool';
 
 interface CanvasProps {
   width: number;
   height: number;
+  selectedComponent?: ComponentResponse | null;
 }
 
-export const Canvas: React.FC<CanvasProps> = ({ width, height }) => {
+export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent }) => {
   const stageRef = useRef<any>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [lastPointerPosition, setLastPointerPosition] = useState({ x: 0, y: 0 });
@@ -21,10 +25,28 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height }) => {
     offset,
     gridConfig,
     selectedObjects,
+    objects,
     setOffset,
     setZoom,
     deselectAll,
+    selectObject,
   } = useCanvasStore();
+
+  // Initialize tools
+  const wireTool = useWireTool({
+    isActive: mode === CanvasMode.WIRE,
+    onWireComplete: (points) => {
+      console.log('Wire completed:', points);
+    }
+  });
+  
+  const componentTool = useComponentTool({
+    isActive: mode === CanvasMode.COMPONENT,
+    selectedComponent,
+    onComponentPlace: (component, position) => {
+      console.log('Component placed:', component.name, 'at', position);
+    }
+  });
 
   // Handle wheel event for zooming
   const handleWheel = useCallback((e: KonvaEventObject<WheelEvent>) => {
@@ -56,8 +78,20 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height }) => {
     setOffset(newPos);
   }, [zoom, setZoom, setOffset]);
 
-  // Handle mouse down for panning
+  // Handle mouse down for panning and tools
   const handleMouseDown = useCallback((event: KonvaEventObject<MouseEvent>) => {
+    // Handle tool-specific interactions
+    if (mode === CanvasMode.WIRE) {
+      wireTool.handleStageClick(event);
+      return;
+    }
+    
+    if (mode === CanvasMode.COMPONENT) {
+      componentTool.handleStageClick(event);
+      return;
+    }
+    
+    // Handle panning
     if (mode === CanvasMode.PAN || (event.evt.button === 1) || (event.evt.button === 0 && event.evt.altKey)) {
       setIsPanning(true);
       const stage = stageRef.current;
@@ -71,10 +105,20 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height }) => {
       // Clicked on empty space - deselect all
       deselectAll();
     }
-  }, [mode, deselectAll]);
+  }, [mode, wireTool, componentTool, deselectAll]);
 
-  // Handle mouse move for panning
+  // Handle mouse move for panning and tools
   const handleMouseMove = useCallback((e: KonvaEventObject<MouseEvent>) => {
+    // Handle tool-specific mouse move
+    if (mode === CanvasMode.WIRE) {
+      wireTool.handleMouseMove(e);
+    }
+    
+    if (mode === CanvasMode.COMPONENT) {
+      componentTool.handleMouseMove(e);
+    }
+    
+    // Handle panning
     if (!isPanning) return;
 
     const stage = stageRef.current;
@@ -92,7 +136,7 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height }) => {
     });
 
     setLastPointerPosition(pointer);
-  }, [isPanning, lastPointerPosition, offset, setOffset]);
+  }, [isPanning, lastPointerPosition, offset, setOffset, mode, wireTool, componentTool]);
 
   // Handle mouse up
   const handleMouseUp = useCallback(() => {
@@ -175,12 +219,26 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height }) => {
 
         {/* Objects layer */}
         <Layer>
-          {/* Canvas objects will be rendered here */}
+          {/* Render components */}
+          <ComponentRenderer 
+            components={objects}
+            onComponentSelect={(id) => selectObject(id)}
+          />
+          
+          {/* Render wires */}
+          <WireRenderer 
+            wires={objects}
+            onWireSelect={(id) => selectObject(id)}
+          />
         </Layer>
 
-        {/* Overlay layer for temporary objects like selection box */}
+        {/* Overlay layer for temporary objects like selection box and tool previews */}
         <Layer>
-          {/* Selection box and temporary objects will be rendered here */}
+          {/* Wire tool preview */}
+          {wireTool.renderWirePreview()}
+          
+          {/* Component tool preview */}
+          {componentTool.renderComponentPreview()}
         </Layer>
       </Stage>
 

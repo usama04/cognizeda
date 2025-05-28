@@ -6,17 +6,12 @@ import type {
   Point, 
   GridConfig, 
   LayerConfig,
-  WireObject,
-  ComponentInstance,
-  TextObject,
-  JunctionObject
+  CanvasObject
 } from '../types/canvas';
 
-type CanvasObjectTypes = WireObject | ComponentInstance | TextObject | JunctionObject;
-
 interface CanvasStore extends CanvasState {
-  // Canvas objects
-  objects: Map<string, CanvasObjectTypes>;
+  // Canvas objects - changed from Map to array for easier use
+  objects: CanvasObject[];
   
   // Actions
   setMode: (mode: CanvasMode) => void;
@@ -31,8 +26,8 @@ interface CanvasStore extends CanvasState {
   setActiveLayer: (layerId: string) => void;
   
   // Object management
-  addObject: (object: CanvasObjectTypes) => void;
-  updateObject: (objectId: string, updates: Partial<CanvasObjectTypes>) => void;
+  addObject: (object: CanvasObject) => void;
+  updateObject: (objectId: string, updates: Partial<CanvasObject>) => void;
   deleteObject: (objectId: string) => void;
   deleteSelectedObjects: () => void;
   
@@ -44,9 +39,9 @@ interface CanvasStore extends CanvasState {
   setHoveredObject: (objectId: string | null) => void;
   
   // Utility
-  getObject: (objectId: string) => CanvasObjectTypes | undefined;
-  getSelectedObjects: () => CanvasObjectTypes[];
-  getObjectsInLayer: (layerId: string) => CanvasObjectTypes[];
+  getObject: (objectId: string) => CanvasObject | undefined;
+  getSelectedObjects: () => CanvasObject[];
+  getObjectsInLayer: (layerId: string) => CanvasObject[];
 }
 
 const defaultGridConfig: GridConfig = {
@@ -82,7 +77,7 @@ export const useCanvasStore = create<CanvasStore>()(
       activeLayerId: 'default',
       selectedObjects: [],
       hoveredObject: null,
-      objects: new Map(),
+      objects: [], // Changed from Map to array
 
       // Mode and view actions
       setMode: (mode) => set({ mode }),
@@ -122,41 +117,28 @@ export const useCanvasStore = create<CanvasStore>()(
 
       // Object management
       addObject: (object) => 
-        set((state) => {
-          const newObjects = new Map(state.objects);
-          newObjects.set(object.id, object);
-          return { objects: newObjects };
-        }),
+        set((state) => ({
+          objects: [...state.objects, object]
+        })),
         
       updateObject: (objectId, updates) => 
-        set((state) => {
-          const object = state.objects.get(objectId);
-          if (!object) return state;
-          
-          const newObjects = new Map(state.objects);
-          newObjects.set(objectId, { ...object, ...updates } as CanvasObjectTypes);
-          return { objects: newObjects };
-        }),
+        set((state) => ({
+          objects: state.objects.map(obj => 
+            obj.id === objectId ? { ...obj, ...updates } : obj
+          )
+        })),
         
       deleteObject: (objectId) => 
-        set((state) => {
-          const newObjects = new Map(state.objects);
-          newObjects.delete(objectId);
-          return { 
-            objects: newObjects,
-            selectedObjects: state.selectedObjects.filter(id => id !== objectId)
-          };
-        }),
+        set((state) => ({
+          objects: state.objects.filter(obj => obj.id !== objectId),
+          selectedObjects: state.selectedObjects.filter(id => id !== objectId)
+        })),
         
       deleteSelectedObjects: () => 
-        set((state) => {
-          const newObjects = new Map(state.objects);
-          state.selectedObjects.forEach(id => newObjects.delete(id));
-          return { 
-            objects: newObjects,
-            selectedObjects: []
-          };
-        }),
+        set((state) => ({
+          objects: state.objects.filter(obj => !state.selectedObjects.includes(obj.id)),
+          selectedObjects: []
+        })),
 
       // Selection
       selectObject: (objectId, multi = false) => 
@@ -178,7 +160,7 @@ export const useCanvasStore = create<CanvasStore>()(
         
       selectAll: () => 
         set((state) => ({
-          selectedObjects: Array.from(state.objects.keys()),
+          selectedObjects: state.objects.map(obj => obj.id),
         })),
         
       deselectAll: () => set({ selectedObjects: [] }),
@@ -186,20 +168,16 @@ export const useCanvasStore = create<CanvasStore>()(
       setHoveredObject: (objectId) => set({ hoveredObject: objectId }),
 
       // Utility methods
-      getObject: (objectId) => get().objects.get(objectId),
+      getObject: (objectId) => get().objects.find(obj => obj.id === objectId),
       
       getSelectedObjects: () => {
         const state = get();
-        return state.selectedObjects
-          .map(id => state.objects.get(id))
-          .filter((obj): obj is CanvasObjectTypes => obj !== undefined);
+        return state.objects.filter(obj => state.selectedObjects.includes(obj.id));
       },
       
       getObjectsInLayer: (layerId) => {
         const state = get();
-        return Array.from(state.objects.values()).filter(
-          obj => obj.layerId === layerId
-        );
+        return state.objects.filter(obj => obj.layerId === layerId);
       },
     }),
     {

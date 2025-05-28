@@ -1,9 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { Canvas } from './canvas/Canvas';
 import { Toolbar } from './toolbar/Toolbar';
+import { ComponentLibrary } from './panels/ComponentLibrary';
+import { PropertiesPanel } from './panels/PropertiesPanel';
+import type { ComponentResponse, ProjectResponse } from '../types/api';
+import { useCanvasStore } from '../stores/canvasStore';
+import { ArrowLeft } from 'lucide-react';
 
-export const SchematicEditor: React.FC = () => {
+interface SchematicEditorProps {
+  project?: ProjectResponse;
+  onBackToDashboard?: () => void;
+}
+
+export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBackToDashboard }) => {
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
+  const [selectedComponent, setSelectedComponent] = useState<ComponentResponse | null>(null);
+  
+  // Get selected objects from canvas store
+  const { selectedObjects, objects } = useCanvasStore();
+  
+  // Get the first selected object for properties panel
+  const selectedObject = selectedObjects.length > 0 
+    ? objects.find(obj => obj.id === selectedObjects[0]) || null
+    : null;
 
   useEffect(() => {
     const updateDimensions = () => {
@@ -21,32 +40,75 @@ export const SchematicEditor: React.FC = () => {
     return () => window.removeEventListener('resize', updateDimensions);
   }, []);
 
+  const handleComponentSelect = (component: ComponentResponse) => {
+    setSelectedComponent(component);
+    console.log('Selected component:', component);
+    // TODO: Implement component placement on canvas
+  };
+
+  const handlePropertyChange = (property: string, value: any) => {
+    console.log('Property change:', property, value);
+    // TODO: Implement property updates
+  };
+
   return (
     <div className="flex flex-col h-screen bg-gray-50">
+      {/* Header with project info and back button - only show if project exists */}
+      {project && onBackToDashboard && (
+        <div className="bg-white border-b border-gray-200 px-4 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <button
+                onClick={onBackToDashboard}
+                className="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Projects
+              </button>
+              <div className="h-6 border-l border-gray-300"></div>
+              <div>
+                <h1 className="text-lg font-semibold text-gray-900">{project.name}</h1>
+                {project.description && (
+                  <p className="text-sm text-gray-600">{project.description}</p>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center space-x-4 text-sm text-gray-500">
+              <span>Version {project.version}</span>
+              <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
+                {project.status}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Toolbar */}
       <Toolbar />
       
       {/* Main editor area */}
       <div className="flex-1 flex">
-        {/* Left sidebar - Component library (placeholder) */}
-        <div className="w-64 bg-white border-r border-gray-200 p-4">
-          <h3 className="font-semibold text-gray-900 mb-4">Components</h3>
-          <div className="text-sm text-gray-500">
-            Component library will be here
-          </div>
+        {/* Left sidebar - Component library */}
+        <div className="w-80 bg-white border-r border-gray-200">
+          <ComponentLibrary onComponentSelect={handleComponentSelect} />
         </div>
 
         {/* Canvas area */}
         <div id="canvas-container" className="flex-1 relative">
-          <Canvas width={dimensions.width} height={dimensions.height} />
+          <Canvas 
+            width={dimensions.width} 
+            height={dimensions.height}
+            selectedComponent={selectedComponent}
+          />
         </div>
 
-        {/* Right sidebar - Properties (placeholder) */}
-        <div className="w-64 bg-white border-l border-gray-200 p-4">
-          <h3 className="font-semibold text-gray-900 mb-4">Properties</h3>
-          <div className="text-sm text-gray-500">
-            Object properties will be here
-          </div>
+        {/* Right sidebar - Properties */}
+        <div className="w-80 bg-white border-l border-gray-200">
+          <PropertiesPanel 
+            selectedObject={selectedObject}
+            selectedComponent={selectedComponent}
+            onPropertyChange={handlePropertyChange}
+          />
         </div>
       </div>
 
@@ -55,7 +117,8 @@ export const SchematicEditor: React.FC = () => {
         <span>Ready</span>
         <div className="ml-auto">
           <span className="mr-4">Grid: 10mm</span>
-          <span>Cursor: 0, 0</span>
+          <span>Selected: {selectedObjects.length} object{selectedObjects.length !== 1 ? 's' : ''}</span>
+          <span className="ml-4">Cursor: 0, 0</span>
         </div>
       </div>
     </div>
