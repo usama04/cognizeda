@@ -323,7 +323,11 @@ CognizEDA2/
 
 ### Development Challenges Resolved
 1. **TypeScript Configuration**: Fixed unknown compiler options and import issues
-2. **Tailwind CSS Setup**: Resolved PostCSS plugin configuration issues
+2. **Tailwind CSS v4 Compatibility**: Resolved major compatibility issues with Tailwind CSS v4
+   - **Problem**: Tailwind v4 doesn't include default utility classes by default
+   - **Solution**: Used `@theme` directive to define all required design tokens (colors, spacing, shadows, etc.)
+   - **Impact**: Eliminated "Cannot apply unknown utility class" errors completely
+   - **Approach**: Converted all `@apply` directives to raw CSS with CSS custom properties
 3. **Canvas Performance**: Optimized layer structure for smooth interactions
 4. **State Management**: Efficient Zustand store design for complex canvas state
 5. **Tool System**: Flexible architecture for different drawing modes
@@ -488,7 +492,11 @@ VITE_API_BASE_URL=http://localhost:8000
 1. **Konva.js Choice**: Excellent decision for 2D canvas performance
 2. **Zustand vs Redux**: Zustand's simplicity is perfect for this use case
 3. **TypeScript Coverage**: Comprehensive types prevent many runtime errors
-4. **Tailwind CSS**: Rapid UI development with consistent design system
+4. **Tailwind CSS v4**: Major version upgrade requires careful migration
+   - Use `@theme` directive for design tokens instead of JavaScript config
+   - Avoid `@apply` with custom classes, use raw CSS with CSS custom properties
+   - No default utilities included - must define everything explicitly
+   - More performant and flexible than v3 once properly configured
 5. **API-First Design**: Clean separation between frontend and backend
 6. **Modular Architecture**: Easy to extend and maintain
 
