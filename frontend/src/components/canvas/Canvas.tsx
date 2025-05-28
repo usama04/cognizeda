@@ -1,0 +1,194 @@
+import { useRef, useEffect, useState, useCallback } from 'react';
+import { Stage, Layer, Rect } from 'react-konva';
+import type { KonvaEventObject } from 'konva/lib/Node';
+import { useCanvasStore } from '../../stores/canvasStore';
+import { Grid } from './Grid';
+import { CanvasMode } from '../../types/canvas';
+
+interface CanvasProps {
+  width: number;
+  height: number;
+}
+
+export const Canvas: React.FC<CanvasProps> = ({ width, height }) => {
+  const stageRef = useRef<any>(null);
+  const [isPanning, setIsPanning] = useState(false);
+  const [lastPointerPosition, setLastPointerPosition] = useState({ x: 0, y: 0 });
+
+  const {
+    mode,
+    zoom,
+    offset,
+    gridConfig,
+    selectedObjects,
+    setOffset,
+    setZoom,
+    deselectAll,
+  } = useCanvasStore();
+
+  // Handle wheel event for zooming
+  const handleWheel = useCallback((e: KonvaEventObject<WheelEvent>) => {
+    e.evt.preventDefault();
+    
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const oldScale = zoom;
+    const pointer = stage.getPointerPosition();
+    
+    if (!pointer) return;
+
+    const mousePointTo = {
+      x: (pointer.x - stage.x()) / oldScale,
+      y: (pointer.y - stage.y()) / oldScale,
+    };
+
+    const direction = e.evt.deltaY > 0 ? -1 : 1;
+    const newScale = direction > 0 ? oldScale * 1.1 : oldScale / 1.1;
+    
+    setZoom(newScale);
+
+    const newPos = {
+      x: pointer.x - mousePointTo.x * newScale,
+      y: pointer.y - mousePointTo.y * newScale,
+    };
+
+    setOffset(newPos);
+  }, [zoom, setZoom, setOffset]);
+
+  // Handle mouse down for panning
+  const handleMouseDown = useCallback((event: KonvaEventObject<MouseEvent>) => {
+    if (mode === CanvasMode.PAN || (event.evt.button === 1) || (event.evt.button === 0 && event.evt.altKey)) {
+      setIsPanning(true);
+      const stage = stageRef.current;
+      if (stage) {
+        const pointer = stage.getPointerPosition();
+        if (pointer) {
+          setLastPointerPosition(pointer);
+        }
+      }
+    } else if (mode === CanvasMode.SELECT && event.target === event.target.getStage()) {
+      // Clicked on empty space - deselect all
+      deselectAll();
+    }
+  }, [mode, deselectAll]);
+
+  // Handle mouse move for panning
+  const handleMouseMove = useCallback((e: KonvaEventObject<MouseEvent>) => {
+    if (!isPanning) return;
+
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const pointer = stage.getPointerPosition();
+    if (!pointer) return;
+
+    const dx = pointer.x - lastPointerPosition.x;
+    const dy = pointer.y - lastPointerPosition.y;
+
+    setOffset({
+      x: offset.x + dx,
+      y: offset.y + dy,
+    });
+
+    setLastPointerPosition(pointer);
+  }, [isPanning, lastPointerPosition, offset, setOffset]);
+
+  // Handle mouse up
+  const handleMouseUp = useCallback(() => {
+    setIsPanning(false);
+  }, []);
+
+  // Set cursor based on mode
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const container = stage.container();
+    if (isPanning) {
+      container.style.cursor = 'grabbing';
+    } else if (mode === CanvasMode.PAN) {
+      container.style.cursor = 'grab';
+    } else if (mode === CanvasMode.SELECT) {
+      container.style.cursor = 'default';
+    } else if (mode === CanvasMode.WIRE) {
+      container.style.cursor = 'crosshair';
+    } else if (mode === CanvasMode.COMPONENT) {
+      container.style.cursor = 'copy';
+    } else if (mode === CanvasMode.TEXT) {
+      container.style.cursor = 'text';
+    } else if (mode === CanvasMode.MEASURE) {
+      container.style.cursor = 'crosshair';
+    }
+  }, [mode, isPanning]);
+
+  // Handle keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Implement keyboard shortcuts here
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedObjects.length > 0) {
+          useCanvasStore.getState().deleteSelectedObjects();
+        }
+      } else if (e.ctrlKey && e.key === 'a') {
+        e.preventDefault();
+        useCanvasStore.getState().selectAll();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedObjects]);
+
+  return (
+    <div className="relative w-full h-full overflow-hidden bg-eda-canvas">
+      <Stage
+        ref={stageRef}
+        width={width}
+        height={height}
+        x={offset.x}
+        y={offset.y}
+        scaleX={zoom}
+        scaleY={zoom}
+        onWheel={handleWheel}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+      >
+        {/* Background layer */}
+        <Layer listening={false}>
+          <Rect
+            x={-offset.x / zoom}
+            y={-offset.y / zoom}
+            width={width / zoom}
+            height={height / zoom}
+            fill="#f9fafb"
+          />
+          <Grid
+            width={width / zoom}
+            height={height / zoom}
+            config={gridConfig}
+            scale={1}
+          />
+        </Layer>
+
+        {/* Objects layer */}
+        <Layer>
+          {/* Canvas objects will be rendered here */}
+        </Layer>
+
+        {/* Overlay layer for temporary objects like selection box */}
+        <Layer>
+          {/* Selection box and temporary objects will be rendered here */}
+        </Layer>
+      </Stage>
+
+      {/* Canvas info overlay */}
+      <div className="absolute bottom-4 right-4 bg-white rounded-lg shadow-sm px-3 py-2 text-sm text-gray-600">
+        <span>Zoom: {Math.round(zoom * 100)}%</span>
+        <span className="ml-4">Mode: {mode}</span>
+      </div>
+    </div>
+  );
+}; 
