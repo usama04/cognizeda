@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { Line, Circle } from 'react-konva';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { type CanvasObject, type Point } from '../../types/canvas';
+import { getComponentPins } from './ComponentSymbols';
 import Konva from 'konva';
 
 interface WireToolProps {
@@ -11,8 +12,13 @@ interface WireToolProps {
 
 export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
   const [currentWire, setCurrentWire] = useState<Point[]>([]);
+  const [previewPoint, setPreviewPoint] = useState<Point | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
-  const { gridConfig, addObject } = useCanvasStore();
+  const [nearbyPin, setNearbyPin] = useState<{position: Point, componentId: string, pinNumber: string} | null>(null);
+  const { gridConfig, addObject, objects } = useCanvasStore();
+  
+  // Pin snapping configuration
+  const PIN_SNAP_DISTANCE = 15; // Distance in pixels for pin snapping
 
   // Snap point to grid if enabled
   const snapToGrid = useCallback((point: Point): Point => {
@@ -24,11 +30,73 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
       y: Math.round(point.y / gridSize) * gridSize,
     };
   }, [gridConfig]);
+  
+  // Snap point to nearby component pins
+  const snapToPin = useCallback((point: Point): Point => {
+    // Get all component pins from placed components
+    const allPins: Array<{position: Point, componentId: string, pinNumber: string}> = [];
+    
+    objects
+      .filter(obj => obj.type === 'component' && obj.visible && obj.componentData)
+      .forEach(component => {
+        const pins = getComponentPins(
+          component.componentData,
+          component.x,
+          component.y,
+          component.rotation || 0
+        );
+        
+        pins.forEach(pin => {
+          allPins.push({
+            position: pin.position,
+            componentId: component.id,
+            pinNumber: pin.pinNumber
+          });
+        });
+      });
+    
+    // Find the closest pin within snap distance
+    let closestPin = null;
+    let minDistance = PIN_SNAP_DISTANCE;
+    
+    for (const pin of allPins) {
+      const distance = Math.sqrt(
+        Math.pow(point.x - pin.position.x, 2) + 
+        Math.pow(point.y - pin.position.y, 2)
+      );
+      
+      if (distance < minDistance) {
+        minDistance = distance;
+        closestPin = pin;
+      }
+    }
+    
+    // Update nearby pin state for visual feedback
+    setNearbyPin(closestPin);
+    
+    if (closestPin) {
+      console.log(`Snapping to pin ${closestPin.pinNumber} on component ${closestPin.componentId}`);
+      return closestPin.position;
+    }
+    
+    return point;
+  }, [objects, PIN_SNAP_DISTANCE]);
+  
+  // Combined snapping function - first try pin snap, then grid snap
+  const snapPoint = useCallback((point: Point): Point => {
+    const pinSnappedPoint = snapToPin(point);
+    if (pinSnappedPoint !== point) {
+      // Pin snapping took precedence
+      return pinSnappedPoint;
+    }
+    // Fall back to grid snapping
+    return snapToGrid(point);
+  }, [snapToPin, snapToGrid]);
 
   // Complete wire drawing - moved before handleStageClick to fix dependency issue
   const completeWire = useCallback((points: Point[]) => {
     if (points.length >= 2) {
-      // Create wire object
+      // Create wire object with full path
       const wireObject: CanvasObject = {
         id: `wire_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         type: 'wire',
@@ -38,21 +106,27 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
         selected: false,
         locked: false,
         visible: true,
-        // Store wire-specific data in a way that's compatible with CanvasObject
+        // Store wire-specific data
+        points: points,
         netName: '',
+        width: 2,
+        color: '#374151',
       };
       
       addObject(wireObject);
       onWireComplete?.(points);
+      
+      console.log('Wire completed with', points.length, 'points');
     }
     
     // Reset state
     setCurrentWire([]);
+    setPreviewPoint(null);
     setIsDrawing(false);
   }, [addObject, onWireComplete]);
 
-  // Start wire drawing
-  const handleStageClick = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {
+  // Handle mouse down - start wire or add point
+  const handleStageMouseDown = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {
     if (!isActive) return;
     
     const stage = e.target.getStage();
@@ -61,7 +135,11 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
     const pointerPosition = stage.getPointerPosition();
     if (!pointerPosition) return;
     
-    const snappedPoint = snapToGrid(pointerPosition);
+    // Convert screen coordinates to world coordinates
+    const transform = stage.getAbsoluteTransform().copy();
+    transform.invert();
+    const worldPosition = transform.point(pointerPosition);
+    const snappedPoint = snapPoint(worldPosition);
     
     if (!isDrawing) {
       // Start new wire
@@ -69,20 +147,30 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
       setIsDrawing(true);
     } else {
       // Add point to current wire
-      const newWire = [...currentWire, snappedPoint];
-      setCurrentWire(newWire);
-      
-      // Check if we should complete the wire (double-click or Escape)
-      // For now, we'll complete on each click for simplicity
-      if (newWire.length >= 2) {
-        completeWire(newWire);
-      }
+      setCurrentWire(prev => [...prev, snappedPoint]);
     }
-  }, [isActive, isDrawing, currentWire, snapToGrid, completeWire]);
+  }, [isActive, isDrawing, snapPoint]);
+  
+  // Handle mouse up - not used for wire tool
+  const handleStageMouseUp = useCallback(() => {
+    // Wire tool doesn't use mouse up for anything
+  }, []);
+  
+  // Handle double click - complete wire
+  const handleStageDoubleClick = useCallback(() => {
+    if (!isActive || !isDrawing) return;
+    completeWire(currentWire);
+  }, [isActive, isDrawing, currentWire, completeWire]);
+  
+  // Legacy click handler for compatibility
+  const handleStageClick = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {
+    // Same as mouse down for wire tool
+    handleStageMouseDown(e);
+  }, [handleStageMouseDown]);
 
   // Handle mouse move for preview
   const handleMouseMove = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {
-    if (!isActive || !isDrawing) return;
+    if (!isActive) return;
     
     const stage = e.target.getStage();
     if (!stage) return;
@@ -90,14 +178,17 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
     const pointerPosition = stage.getPointerPosition();
     if (!pointerPosition) return;
     
-    const snappedPoint = snapToGrid(pointerPosition);
+    // Convert screen coordinates to world coordinates
+    const transform = stage.getAbsoluteTransform().copy();
+    transform.invert();
+    const worldPosition = transform.point(pointerPosition);
+    const snappedPoint = snapPoint(worldPosition);
     
-    // Update current wire with preview point for real-time feedback
-    if (currentWire.length > 0) {
-      // This creates a preview of the wire being drawn
-      setCurrentWire(prev => [...prev.slice(0, -1), snappedPoint]);
+    // Update preview point for real-time feedback
+    if (isDrawing && currentWire.length > 0) {
+      setPreviewPoint(snappedPoint);
     }
-  }, [isActive, isDrawing, currentWire.length, snapToGrid]);
+  }, [isActive, isDrawing, currentWire.length, snapPoint]);
 
   // Handle key events
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -106,13 +197,24 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
     if (e.key === 'Escape') {
       // Cancel current wire
       setCurrentWire([]);
+      setPreviewPoint(null);
       setIsDrawing(false);
-    } else if (e.key === 'Enter' && currentWire.length >= 2) {
+    } else if (e.key === 'Enter' && isDrawing && currentWire.length >= 2) {
       // Complete current wire
       completeWire(currentWire);
     }
-  }, [isActive, currentWire, completeWire]);
+  }, [isActive, isDrawing, currentWire, completeWire]);
 
+  // Clean up state when tool becomes inactive
+  React.useEffect(() => {
+    if (!isActive) {
+      setCurrentWire([]);
+      setPreviewPoint(null);
+      setIsDrawing(false);
+      setNearbyPin(null);
+    }
+  }, [isActive]);
+  
   // Set up event listeners
   React.useEffect(() => {
     if (isActive) {
@@ -125,12 +227,15 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
   const renderWirePreview = () => {
     if (!isActive || currentWire.length === 0) return null;
     
+    // Combine current wire points with preview point for display
+    const displayPoints = previewPoint ? [...currentWire, previewPoint] : currentWire;
+    
     return (
       <>
         {/* Wire line preview */}
-        {currentWire.length > 1 && (
+        {displayPoints.length > 1 && (
           <Line
-            points={currentWire.flatMap(p => [p.x, p.y])}
+            points={displayPoints.flatMap(p => [p.x, p.y])}
             stroke="#3b82f6"
             strokeWidth={2}
             dash={[5, 5]}
@@ -141,7 +246,7 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
         {/* Junction points */}
         {currentWire.map((point, index) => (
           <Circle
-            key={index}
+            key={`current-${index}`}
             x={point.x}
             y={point.y}
             radius={3}
@@ -150,16 +255,48 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
             strokeWidth={1}
           />
         ))}
+        
+        {/* Preview point */}
+        {previewPoint && (
+          <Circle
+            key="preview"
+            x={previewPoint.x}
+            y={previewPoint.y}
+            radius={3}
+            fill="#3b82f6"
+            stroke="#1d4ed8"
+            strokeWidth={1}
+            opacity={0.7}
+          />
+        )}
+        
+        {/* Pin snap indicator */}
+        {nearbyPin && (
+          <Circle
+            key="pin-snap"
+            x={nearbyPin.position.x}
+            y={nearbyPin.position.y}
+            radius={8}
+            fill="transparent"
+            stroke="#10b981"
+            strokeWidth={2}
+            opacity={0.8}
+          />
+        )}
       </>
     );
   };
 
   return {
     handleStageClick,
+    handleStageMouseDown,
+    handleStageMouseUp,
+    handleStageDoubleClick,
     handleMouseMove,
     renderWirePreview,
     isDrawing,
     currentWire,
+    previewPoint,
   };
 };
 
@@ -175,32 +312,29 @@ export const WireRenderer: React.FC<WireRendererProps> = ({ wires, onWireSelect 
       {wires
         .filter(obj => obj.type === 'wire' && obj.visible)
         .map((wire) => {
-          // For now, render a simple line from stored x,y
-          // In a real implementation, you'd store the full path
+          const points = wire.points || [{ x: wire.x, y: wire.y }, { x: wire.x + 50, y: wire.y }];
+          const flatPoints = points.flatMap(p => [p.x, p.y]);
+          
           return (
             <React.Fragment key={wire.id}>
               {/* Wire line */}
               <Line
-                points={[wire.x, wire.y, wire.x + 50, wire.y]} // Simplified for demo
-                stroke={wire.selected ? '#ef4444' : '#374151'}
-                strokeWidth={wire.selected ? 3 : 2}
+                points={flatPoints}
+                stroke={wire.selected ? '#ef4444' : (wire.color || '#374151')}
+                strokeWidth={wire.selected ? 3 : (wire.width || 2)}
                 onClick={() => onWireSelect?.(wire.id)}
               />
               
-              {/* Junction points */}
-              <Circle
-                x={wire.x}
-                y={wire.y}
-                radius={2}
-                fill="#374151"
-              />
-              
-              <Circle
-                x={wire.x + 50}
-                y={wire.y}
-                radius={2}
-                fill="#374151"
-              />
+              {/* Junction points at each endpoint and corner */}
+              {points.map((point, index) => (
+                <Circle
+                  key={`${wire.id}-junction-${index}`}
+                  x={point.x}
+                  y={point.y}
+                  radius={2}
+                  fill={wire.selected ? '#ef4444' : '#374151'}
+                />
+              ))}
             </React.Fragment>
           );
         })}

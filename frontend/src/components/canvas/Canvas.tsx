@@ -18,6 +18,7 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent
   const stageRef = useRef<any>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [lastPointerPosition, setLastPointerPosition] = useState({ x: 0, y: 0 });
+  const [cursorPosition, setCursorPosition] = useState({ x: 0, y: 0 });
 
   const {
     mode,
@@ -82,7 +83,7 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent
   const handleMouseDown = useCallback((event: KonvaEventObject<MouseEvent>) => {
     // Handle tool-specific interactions
     if (mode === CanvasMode.WIRE) {
-      wireTool.handleStageClick(event);
+      wireTool.handleStageMouseDown(event);
       return;
     }
     
@@ -91,24 +92,57 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent
       return;
     }
     
+    if (mode === CanvasMode.SELECT) {
+      // Check if we clicked on a component
+      const clickedComponent = event.target;
+      const clickStage = event.target.getStage();
+      
+      // If we clicked on a component (not the stage itself)
+      if (clickedComponent !== clickStage) {
+        // Find the component in our objects
+        const componentGroup = clickedComponent.findAncestor('Group');
+        if (componentGroup) {
+          // Extract component ID and select it
+          const componentId = componentGroup.name(); // We'll need to set this
+          if (componentId) {
+            selectObject(componentId, event.evt.ctrlKey || event.evt.metaKey);
+            return;
+          }
+        }
+      } else {
+        // Clicked on empty space - deselect all
+        deselectAll();
+      }
+      return;
+    }
+    
     // Handle panning
     if (mode === CanvasMode.PAN || (event.evt.button === 1) || (event.evt.button === 0 && event.evt.altKey)) {
       setIsPanning(true);
-      const stage = stageRef.current;
-      if (stage) {
-        const pointer = stage.getPointerPosition();
-        if (pointer) {
-          setLastPointerPosition(pointer);
+      const panStage = stageRef.current;
+      if (panStage) {
+        const panPointer = panStage.getPointerPosition();
+        if (panPointer) {
+          setLastPointerPosition(panPointer);
         }
       }
-    } else if (mode === CanvasMode.SELECT && event.target === event.target.getStage()) {
-      // Clicked on empty space - deselect all
-      deselectAll();
     }
-  }, [mode, wireTool, componentTool, deselectAll]);
+  }, [mode, wireTool, componentTool, deselectAll, selectObject]);
 
   // Handle mouse move for panning and tools
   const handleMouseMove = useCallback((e: KonvaEventObject<MouseEvent>) => {
+    const currentStage = stageRef.current;
+    if (currentStage) {
+      const pointer = currentStage.getPointerPosition();
+      if (pointer) {
+        // Update cursor position for display
+        const transform = currentStage.getAbsoluteTransform().copy();
+        transform.invert();
+        const worldPosition = transform.point(pointer);
+        setCursorPosition(worldPosition);
+      }
+    }
+    
     // Handle tool-specific mouse move
     if (mode === CanvasMode.WIRE) {
       wireTool.handleMouseMove(e);
@@ -121,34 +155,39 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent
     // Handle panning
     if (!isPanning) return;
 
-    const stage = stageRef.current;
-    if (!stage) return;
+    const panStage = stageRef.current;
+    if (!panStage) return;
 
-    const pointer = stage.getPointerPosition();
-    if (!pointer) return;
+    const panPointer = panStage.getPointerPosition();
+    if (!panPointer) return;
 
-    const dx = pointer.x - lastPointerPosition.x;
-    const dy = pointer.y - lastPointerPosition.y;
+    const dx = panPointer.x - lastPointerPosition.x;
+    const dy = panPointer.y - lastPointerPosition.y;
 
     setOffset({
       x: offset.x + dx,
       y: offset.y + dy,
     });
 
-    setLastPointerPosition(pointer);
+    setLastPointerPosition(panPointer);
   }, [isPanning, lastPointerPosition, offset, setOffset, mode, wireTool, componentTool]);
 
   // Handle mouse up
   const handleMouseUp = useCallback(() => {
+    // Handle tool-specific mouse up
+    if (mode === CanvasMode.WIRE) {
+      wireTool.handleStageMouseUp();
+    }
+    
     setIsPanning(false);
-  }, []);
+  }, [mode, wireTool]);
 
   // Set cursor based on mode
   useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
+    const currentStage = stageRef.current;
+    if (!currentStage) return;
 
-    const container = stage.container();
+    const container = currentStage.container();
     if (isPanning) {
       container.style.cursor = 'grabbing';
     } else if (mode === CanvasMode.PAN) {
@@ -199,6 +238,11 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
+        onDblClick={(e) => {
+          if (mode === CanvasMode.WIRE) {
+            wireTool.handleStageDoubleClick();
+          }
+        }}
       >
         {/* Background layer */}
         <Layer listening={false}>
@@ -246,7 +290,15 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent
       <div className="absolute bottom-4 right-4 bg-white rounded-lg shadow-sm px-3 py-2 text-sm text-gray-600">
         <span>Zoom: {Math.round(zoom * 100)}%</span>
         <span className="ml-4">Mode: {mode}</span>
+        <span className="ml-4">Cursor: {Math.round(cursorPosition.x)}, {Math.round(cursorPosition.y)}</span>
       </div>
+      
+      {/* Wire drawing instructions */}
+      {mode === CanvasMode.WIRE && wireTool.isDrawing && (
+        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-blue-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm">
+          Click to add points • Double-click or press Enter to complete wire • Press Escape to cancel
+        </div>
+      )}
     </div>
   );
 }; 

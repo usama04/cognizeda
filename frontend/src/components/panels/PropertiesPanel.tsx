@@ -309,14 +309,14 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
   );
 
   return (
-    <div className="h-full flex flex-col bg-white">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {/* Header */}
       <div className="p-4 border-b border-gray-200">
         <h3 className="font-semibold text-gray-900">Properties</h3>
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-4 min-h-0">
         {selectedComponent ? (
           renderComponentProperties(selectedComponent)
         ) : selectedObject ? (

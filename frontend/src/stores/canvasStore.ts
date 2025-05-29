@@ -143,14 +143,25 @@ export const useCanvasStore = create<CanvasStore>()(
       // Selection
       selectObject: (objectId, multi = false) => 
         set((state) => {
+          let newSelectedObjects;
           if (multi) {
-            return {
-              selectedObjects: state.selectedObjects.includes(objectId)
-                ? state.selectedObjects.filter(id => id !== objectId)
-                : [...state.selectedObjects, objectId],
-            };
+            newSelectedObjects = state.selectedObjects.includes(objectId)
+              ? state.selectedObjects.filter(id => id !== objectId)
+              : [...state.selectedObjects, objectId];
+          } else {
+            newSelectedObjects = [objectId];
           }
-          return { selectedObjects: [objectId] };
+          
+          // Update the selected property on objects
+          const updatedObjects = state.objects.map(obj => ({
+            ...obj,
+            selected: newSelectedObjects.includes(obj.id)
+          }));
+          
+          return { 
+            selectedObjects: newSelectedObjects,
+            objects: updatedObjects
+          };
         }),
         
       deselectObject: (objectId) => 
@@ -163,7 +174,10 @@ export const useCanvasStore = create<CanvasStore>()(
           selectedObjects: state.objects.map(obj => obj.id),
         })),
         
-      deselectAll: () => set({ selectedObjects: [] }),
+      deselectAll: () => set((state) => ({
+        selectedObjects: [],
+        objects: state.objects.map(obj => ({ ...obj, selected: false }))
+      })),
       
       setHoveredObject: (objectId) => set({ hoveredObject: objectId }),
 

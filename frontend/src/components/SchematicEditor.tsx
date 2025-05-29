@@ -87,9 +87,9 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
       <Toolbar />
       
       {/* Main editor area */}
-      <div className="flex-1 flex">
+      <div className="flex-1 flex overflow-hidden">
         {/* Left sidebar - Component library */}
-        <div className="w-80 bg-white border-r border-gray-200 h-full">
+        <div className="w-80 bg-white border-r border-gray-200 flex flex-col">
           <ComponentLibrary onComponentSelect={handleComponentSelect} />
         </div>
 
@@ -103,7 +103,7 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
         </div>
 
         {/* Right sidebar - Properties */}
-        <div className="w-80 bg-white border-l border-gray-200 h-full">
+        <div className="w-80 bg-white border-l border-gray-200 flex flex-col">
           <PropertiesPanel 
             selectedObject={selectedObject}
             selectedComponent={selectedComponent}
@@ -116,9 +116,8 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
       <div className="h-8 bg-gray-100 border-t border-gray-200 px-4 flex items-center text-sm text-gray-600">
         <span>Ready</span>
         <div className="ml-auto">
-          <span className="mr-4">Grid: 10mm</span>
+          <span className="mr-4">Grid: {useCanvasStore.getState().gridConfig.size}px</span>
           <span>Selected: {selectedObjects.length} object{selectedObjects.length !== 1 ? 's' : ''}</span>
-          <span className="ml-4">Cursor: 0, 0</span>
         </div>
       </div>
     </div>
