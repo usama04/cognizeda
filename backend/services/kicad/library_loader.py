@@ -1,6 +1,8 @@
 import logging
 import os
 import asyncio
+import hashlib
+import uuid
 from typing import List, Dict, Any, Optional
 from pathlib import Path
 import tempfile
@@ -68,7 +70,13 @@ class LibraryLoader:
                     loaded_count += 1
                     
                 except Exception as e:
-                    logger.error(f"Error loading symbol {symbol.id}: {e}")
+                    # Try to get symbol identifier for error logging
+                    try:
+                        symbol_data = self._extract_symbol_data(symbol, library_name)
+                        symbol_id = symbol_data["symbol_name"]
+                    except:
+                        symbol_id = "Unknown"
+                    logger.error(f"Error loading symbol {symbol_id}: {e}")
             
             # Clean up
             os.unlink(tmp_path)
@@ -134,23 +142,49 @@ class LibraryLoader:
         # Get properties
         properties = {}
         reference_prefix = "U"
-        name = symbol.id
+        name = "Unknown"
         description = ""
         datasheet = ""
         
-        for prop in symbol.properties:
-            properties[prop.key] = prop.value
+        # Check if symbol has properties attribute and extract basic info
+        if hasattr(symbol, 'properties') and symbol.properties:
+            for prop in symbol.properties:
+                if hasattr(prop, 'key') and hasattr(prop, 'value'):
+                    properties[prop.key] = prop.value
+                    
+                    if prop.key == "Reference":
+                        # Extract reference prefix (R, C, U, etc.)
+                        ref_value = prop.value.strip('"')
+                        reference_prefix = ''.join(c for c in ref_value if c.isalpha())
+                    elif prop.key == "Value":
+                        name = prop.value.strip('"')
+                    elif prop.key == "Description":
+                        description = prop.value.strip('"')
+                    elif prop.key == "Datasheet":
+                        datasheet = prop.value.strip('"')
+        
+        # Get symbol identifier - try multiple possible attributes
+        symbol_id = getattr(symbol, 'id', None) or getattr(symbol, 'libName', None) or getattr(symbol, 'entryName', None)
+        
+        # If no symbol ID exists, generate one based on the component name and library
+        if not symbol_id:
+            # Create a meaningful ID using library name and component name
+            base_name = name if name != "Unknown" else reference_prefix
+            # Clean the name for use in ID (remove special characters, spaces)
+            clean_name = ''.join(c for c in base_name if c.isalnum() or c in '-_')
+            clean_library = ''.join(c for c in library_name if c.isalnum() or c in '-_')
             
-            if prop.key == "Reference":
-                # Extract reference prefix (R, C, U, etc.)
-                ref_value = prop.value.strip('"')
-                reference_prefix = ''.join(c for c in ref_value if c.isalpha())
-            elif prop.key == "Value":
-                name = prop.value.strip('"')
-            elif prop.key == "Description":
-                description = prop.value.strip('"')
-            elif prop.key == "Datasheet":
-                datasheet = prop.value.strip('"')
+            # Create a short hash to ensure uniqueness
+            content_hash = hashlib.md5(f"{library_name}:{name}:{reference_prefix}:{description}".encode()).hexdigest()[:8]
+            
+            # Generate the symbol ID
+            symbol_id = f"{clean_library}_{clean_name}_{content_hash}"
+            
+            logger.info(f"Generated symbol ID '{symbol_id}' for symbol in library '{library_name}'")
+        
+        # Use the symbol_id as the name if we still don't have a proper name
+        if name == "Unknown":
+            name = symbol_id
         
         # Determine component type
         component_type = self._determine_component_type(reference_prefix, name)
@@ -158,13 +192,20 @@ class LibraryLoader:
         # Extract tags from description
         tags = self._extract_tags(description)
         
+        # Get symbol data as raw text (the way KiCad stores it)
+        try:
+            symbol_data = symbol.to_sexpr() if hasattr(symbol, 'to_sexpr') else str(symbol)
+        except Exception as e:
+            logger.warning(f"Could not convert symbol to sexpr: {e}")
+            symbol_data = str(symbol)
+        
         return {
             "name": name,
             "description": description,
-            "symbol_name": symbol.id,
+            "symbol_name": symbol_id,
             "reference_prefix": reference_prefix,
             "library_name": library_name,
-            "symbol_data": symbol.to_sexpr(),  # Store raw KiCad data
+            "symbol_data": symbol_data,  # Store raw KiCad data as text
             "properties": properties,
             "datasheet_url": datasheet if datasheet and datasheet != "~" else None,
             "tags": tags,

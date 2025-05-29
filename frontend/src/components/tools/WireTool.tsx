@@ -25,6 +25,32 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
     };
   }, [gridConfig]);
 
+  // Complete wire drawing - moved before handleStageClick to fix dependency issue
+  const completeWire = useCallback((points: Point[]) => {
+    if (points.length >= 2) {
+      // Create wire object
+      const wireObject: CanvasObject = {
+        id: `wire_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        type: 'wire',
+        layerId: 'default',
+        x: points[0].x,
+        y: points[0].y,
+        selected: false,
+        locked: false,
+        visible: true,
+        // Store wire-specific data in a way that's compatible with CanvasObject
+        netName: '',
+      };
+      
+      addObject(wireObject);
+      onWireComplete?.(points);
+    }
+    
+    // Reset state
+    setCurrentWire([]);
+    setIsDrawing(false);
+  }, [addObject, onWireComplete]);
+
   // Start wire drawing
   const handleStageClick = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {
     if (!isActive) return;
@@ -53,32 +79,6 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
       }
     }
   }, [isActive, isDrawing, currentWire, snapToGrid, completeWire]);
-
-  // Complete wire drawing
-  const completeWire = useCallback((points: Point[]) => {
-    if (points.length >= 2) {
-      // Create wire object
-      const wireObject: CanvasObject = {
-        id: `wire_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        type: 'wire',
-        layerId: 'default',
-        x: points[0].x,
-        y: points[0].y,
-        selected: false,
-        locked: false,
-        visible: true,
-        // Store wire-specific data in a way that's compatible with CanvasObject
-        netName: '',
-      };
-      
-      addObject(wireObject);
-      onWireComplete?.(points);
-    }
-    
-    // Reset state
-    setCurrentWire([]);
-    setIsDrawing(false);
-  }, [addObject, onWireComplete]);
 
   // Handle mouse move for preview
   const handleMouseMove = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {

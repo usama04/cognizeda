@@ -17,7 +17,7 @@ class ComponentCreate(BaseModel):
     symbol_name: str
     reference_prefix: str
     library_name: str
-    symbol_data: dict
+    symbol_data: str  # Raw KiCad symbol data as text
     properties: Optional[dict] = None
     datasheet_url: Optional[str] = None
     manufacturer: Optional[str] = None
@@ -45,7 +45,7 @@ class ComponentResponse(BaseModel):
     symbol_name: str
     reference_prefix: str
     library_name: str
-    symbol_data: dict
+    symbol_data: str  # Raw KiCad symbol data as text
     properties: Optional[dict]
     datasheet_url: Optional[str]
     manufacturer: Optional[str]
@@ -264,4 +264,24 @@ async def bulk_update_components(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Error updating components: {str(e)}"
-        ) 
+        )
+
+
+@router.get("/search/suggestions", response_model=List[str])
+async def get_search_suggestions(
+    query: str = Query(..., min_length=1, description="Search query for suggestions"),
+    limit: int = Query(10, ge=1, le=20),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get search suggestions based on component names, types, and tags"""
+    suggestions = await ComponentOps.get_search_suggestions(db, query, limit)
+    return suggestions
+
+
+@router.get("/filters", response_model=dict)
+async def get_search_filters(
+    db: AsyncSession = Depends(get_db)
+):
+    """Get available filter options for search"""
+    filters = await ComponentOps.get_search_filters(db)
+    return filters 
