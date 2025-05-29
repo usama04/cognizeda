@@ -28,7 +28,7 @@ def upgrade() -> None:
     sa.Column('symbol_name', sa.String(length=255), nullable=False),
     sa.Column('reference_prefix', sa.String(length=10), nullable=False),
     sa.Column('library_name', sa.String(length=255), nullable=False),
-    sa.Column('symbol_data', sa.JSON(), nullable=False),
+    sa.Column('symbol_data', sa.Text(), nullable=False),
     sa.Column('properties', sa.JSON(), nullable=True),
     sa.Column('datasheet_url', sa.String(length=500), nullable=True),
     sa.Column('manufacturer', sa.String(length=255), nullable=True),

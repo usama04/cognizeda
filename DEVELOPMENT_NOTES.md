@@ -8,6 +8,8 @@
 4. Check that there are no console errors
 5. Test the basic user workflow: Create Project → Open Editor → Browse Components → Place Components → Draw Wires
 
+**DO NOT CREATE TEST SCRIPTS OR UNIT TESTS** - The user will test functionality manually. Focus on implementing fixes and features, not writing test code.
+
 ## Session Summary (Latest Session)
 
 ### Overview

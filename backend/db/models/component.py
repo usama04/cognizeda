@@ -22,8 +22,8 @@ class Component(Base):
     # Library reference
     library_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     
-    # Component data (KiCad symbol format)
-    symbol_data: Mapped[dict] = mapped_column(JSON, nullable=False)
+    # Component data (KiCad symbol format as text)
+    symbol_data: Mapped[str] = mapped_column(Text, nullable=False)
     
     # Component properties
     properties: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, default=dict)
