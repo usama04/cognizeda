@@ -128,7 +128,7 @@ export const ComponentLibrary: React.FC<ComponentLibraryProps> = ({ onComponentS
   };
 
   return (
-    <div className="h-full flex flex-col bg-white">
+    <div className="h-full flex flex-col bg-white overflow-hidden">
       {/* Header */}
       <div className="p-4 border-b border-gray-200">
         <h3 className="font-semibold text-gray-900 mb-3">Component Library</h3>

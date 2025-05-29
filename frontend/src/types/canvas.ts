@@ -73,6 +73,7 @@ export interface CanvasObject {
   net?: string;
   // Component-specific properties
   componentId?: string;
+  componentData?: any; // Store the full component data for rendering
   footprint?: string;
   pins?: PinConnection[];
   // Text-specific properties
