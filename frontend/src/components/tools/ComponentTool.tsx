@@ -1,8 +1,9 @@
 import React, { useState, useCallback } from 'react';
-import { Rect, Text, Group, Circle } from 'react-konva';
+import { Group } from 'react-konva';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { type CanvasObject, type Point } from '../../types/canvas';
 import type { ComponentResponse } from '../../types/api';
+import { ComponentSymbol } from './ComponentSymbols';
 import Konva from 'konva';
 
 interface ComponentToolProps {
@@ -66,6 +67,9 @@ export const useComponentTool = ({
       visible: true,
       reference: reference,
       value: selectedComponent.name,
+      componentId: selectedComponent.id,
+      // Store the component data for rendering
+      componentData: selectedComponent,
     };
     
     addObject(componentObject);
@@ -101,47 +105,17 @@ export const useComponentTool = ({
     if (!isActive || !selectedComponent || !previewPosition) return null;
     
     return (
-      <Group
-        x={previewPosition.x}
-        y={previewPosition.y}
-        rotation={rotation}
-        opacity={0.7}
-      >
-        {/* Component body */}
-        <Rect
-          x={-20}
-          y={-10}
-          width={40}
-          height={20}
-          fill="#e5e7eb"
-          stroke="#3b82f6"
-          strokeWidth={2}
-          dash={[5, 5]}
+      <Group opacity={0.7}>
+        <ComponentSymbol
+          component={selectedComponent}
+          x={previewPosition.x}
+          y={previewPosition.y}
+          rotation={rotation}
+          selected={false}
+          reference={`${selectedComponent.reference_prefix}?`}
+          value={selectedComponent.name}
+          showLabels={true}
         />
-        
-        {/* Component reference */}
-        <Text
-          x={-15}
-          y={-8}
-          text={`${selectedComponent.reference_prefix}?`}
-          fontSize={10}
-          fill="#3b82f6"
-          fontFamily="Arial"
-        />
-        
-        {/* Component value/name */}
-        <Text
-          x={-15}
-          y={2}
-          text={selectedComponent.name.substring(0, 8)}
-          fontSize={8}
-          fill="#6b7280"
-          fontFamily="Arial"
-        />
-        
-        {/* Pin indicators (simplified) */}
-        <Circle x={-20} y={0} radius={2} fill="#3b82f6" />
-        <Circle x={20} y={0} radius={2} fill="#3b82f6" />
       </Group>
     );
   };
@@ -169,64 +143,41 @@ export const ComponentRenderer: React.FC<ComponentRendererProps> = ({
     <>
       {components
         .filter(obj => obj.type === 'component' && obj.visible)
-        .map((component) => (
-          <Group
-            key={component.id}
-            x={component.x}
-            y={component.y}
-            rotation={component.rotation || 0}
-            onClick={() => onComponentSelect?.(component.id)}
-          >
-            {/* Component body */}
-            <Rect
-              x={-20}
-              y={-10}
-              width={40}
-              height={20}
-              fill={component.selected ? "#fef3c7" : "#f3f4f6"}
-              stroke={component.selected ? "#f59e0b" : "#6b7280"}
-              strokeWidth={component.selected ? 2 : 1}
-            />
-            
-            {/* Component reference */}
-            <Text
-              x={-15}
-              y={-8}
-              text={component.reference || 'REF?'}
-              fontSize={10}
-              fill="#374151"
-              fontFamily="Arial"
-            />
-            
-            {/* Component value */}
-            <Text
-              x={-15}
-              y={2}
-              text={(component.value || '').substring(0, 8)}
-              fontSize={8}
-              fill="#6b7280"
-              fontFamily="Arial"
-            />
-            
-            {/* Pins */}
-            <Circle x={-20} y={0} radius={2} fill="#374151" />
-            <Circle x={20} y={0} radius={2} fill="#374151" />
-            
-            {/* Selection indicator */}
-            {component.selected && (
-              <Rect
-                x={-25}
-                y={-15}
-                width={50}
-                height={30}
-                stroke="#f59e0b"
-                strokeWidth={1}
-                dash={[3, 3]}
-                fill="transparent"
+        .map((component) => {
+          // Use stored component data if available, otherwise create a mock
+          const componentData = component.componentData || {
+            id: component.id,
+            name: component.value || 'Unknown',
+            reference_prefix: component.reference?.charAt(0) || 'U',
+            component_type: 'generic',
+            library_name: 'local',
+            symbol_name: component.value || 'symbol',
+            symbol_data: {},
+            properties: {},
+            is_active: true,
+            is_verified: false,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          };
+          
+          return (
+            <Group
+              key={component.id}
+              onClick={() => onComponentSelect?.(component.id)}
+            >
+              <ComponentSymbol
+                component={componentData}
+                x={component.x}
+                y={component.y}
+                rotation={component.rotation || 0}
+                selected={component.selected}
+                reference={component.reference}
+                value={component.value}
+                showLabels={true}
               />
-            )}
-          </Group>
-        ))}
+            </Group>
+          );
+        })}
     </>
   );
 };

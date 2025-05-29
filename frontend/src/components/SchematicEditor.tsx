@@ -89,7 +89,7 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
       {/* Main editor area */}
       <div className="flex-1 flex">
         {/* Left sidebar - Component library */}
-        <div className="w-80 bg-white border-r border-gray-200">
+        <div className="w-80 bg-white border-r border-gray-200 h-full">
           <ComponentLibrary onComponentSelect={handleComponentSelect} />
         </div>
 
@@ -103,7 +103,7 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
         </div>
 
         {/* Right sidebar - Properties */}
-        <div className="w-80 bg-white border-l border-gray-200">
+        <div className="w-80 bg-white border-l border-gray-200 h-full">
           <PropertiesPanel 
             selectedObject={selectedObject}
             selectedComponent={selectedComponent}
