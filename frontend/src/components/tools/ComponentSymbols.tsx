@@ -1,6 +1,7 @@
 import React from 'react';
 import { Group, Rect, Circle, Line, Text, Path } from 'react-konva';
 import type { ComponentResponse } from '../../types/api';
+import type { PinConnection } from '../../types/canvas';
 
 interface ComponentSymbolProps {
   component: ComponentResponse;
@@ -13,6 +14,72 @@ interface ComponentSymbolProps {
   value?: string;
   showLabels?: boolean;
 }
+
+// Helper function to get pin positions for a component
+const getComponentPins = (component: ComponentResponse, x: number, y: number, rotation: number = 0): PinConnection[] => {
+  const symbolType = getSymbolType(component);
+  
+  // Define standard pin positions for different component types
+  const pinTemplates: Record<string, Array<{x: number, y: number, name: string}>> = {
+    resistor: [
+      { x: -25, y: 0, name: '1' },
+      { x: 25, y: 0, name: '2' }
+    ],
+    capacitor: [
+      { x: -25, y: 0, name: '1' },
+      { x: 25, y: 0, name: '2' }
+    ],
+    inductor: [
+      { x: -25, y: 0, name: '1' },
+      { x: 25, y: 0, name: '2' }
+    ],
+    diode: [
+      { x: -25, y: 0, name: 'A' },
+      { x: 25, y: 0, name: 'K' }
+    ],
+    led: [
+      { x: -25, y: 0, name: 'A' },
+      { x: 25, y: 0, name: 'K' }
+    ],
+    transistor: [
+      { x: -25, y: 0, name: 'B' },
+      { x: 8, y: -20, name: 'C' },
+      { x: 8, y: 20, name: 'E' }
+    ],
+    ic: [
+      { x: -30, y: -10, name: '1' },
+      { x: -30, y: -5, name: '2' },
+      { x: -30, y: 0, name: '3' },
+      { x: -30, y: 5, name: '4' },
+      { x: 30, y: -10, name: '8' },
+      { x: 30, y: -5, name: '7' },
+      { x: 30, y: 0, name: '6' },
+      { x: 30, y: 5, name: '5' }
+    ],
+    generic: [
+      { x: -20, y: 0, name: '1' },
+      { x: 20, y: 0, name: '2' }
+    ]
+  };
+  
+  const template = pinTemplates[symbolType] || pinTemplates.generic;
+  const radians = (rotation * Math.PI) / 180;
+  
+  return template.map(pin => {
+    // Apply rotation transformation
+    const rotatedX = pin.x * Math.cos(radians) - pin.y * Math.sin(radians);
+    const rotatedY = pin.x * Math.sin(radians) + pin.y * Math.cos(radians);
+    
+    return {
+      pinNumber: pin.name,
+      position: {
+        x: x + rotatedX,
+        y: y + rotatedY
+      },
+      net: undefined
+    };
+  });
+};
 
 // Helper function to get symbol based on component type
 const getSymbolType = (component: ComponentResponse): string => {
@@ -445,3 +512,6 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
     </Group>
   );
 };
+
+// Export the pin calculation function
+export { getComponentPins };

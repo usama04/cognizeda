@@ -3,7 +3,7 @@ import { Group } from 'react-konva';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { type CanvasObject, type Point } from '../../types/canvas';
 import type { ComponentResponse } from '../../types/api';
-import { ComponentSymbol } from './ComponentSymbols';
+import { ComponentSymbol, getComponentPins } from './ComponentSymbols';
 import Konva from 'konva';
 
 interface ComponentToolProps {
@@ -42,13 +42,33 @@ export const useComponentTool = ({
     const pointerPosition = stage.getPointerPosition();
     if (!pointerPosition) return;
     
-    const snappedPoint = snapToGrid(pointerPosition);
+    // Convert screen coordinates to world coordinates
+    // Use Konva's built-in transformation methods
+    const transform = stage.getAbsoluteTransform().copy();
+    transform.invert();
+    const worldPosition = transform.point(pointerPosition);
+    
+    const snappedPoint = snapToGrid(worldPosition);
     setPreviewPosition(snappedPoint);
   }, [isActive, selectedComponent, snapToGrid]);
 
   // Handle component placement
-  const handleStageClick = useCallback((_e: Konva.KonvaEventObject<MouseEvent>) => {
-    if (!isActive || !selectedComponent || !previewPosition) return;
+  const handleStageClick = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (!isActive || !selectedComponent) return;
+    
+    const stage = e.target.getStage();
+    if (!stage) return;
+    
+    const pointerPosition = stage.getPointerPosition();
+    if (!pointerPosition) return;
+    
+    // Convert screen coordinates to world coordinates
+    // Use Konva's built-in transformation methods
+    const transform = stage.getAbsoluteTransform().copy();
+    transform.invert();
+    const worldPosition = transform.point(pointerPosition);
+    
+    const snappedPoint = snapToGrid(worldPosition);
     
     // Generate unique reference designator
     const refCounter = Math.floor(Math.random() * 1000);
@@ -59,8 +79,8 @@ export const useComponentTool = ({
       id: `comp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       type: 'component',
       layerId: 'default',
-      x: previewPosition.x,
-      y: previewPosition.y,
+      x: snappedPoint.x,
+      y: snappedPoint.y,
       rotation: rotation,
       selected: false,
       locked: false,
@@ -70,14 +90,16 @@ export const useComponentTool = ({
       componentId: selectedComponent.id,
       // Store the component data for rendering
       componentData: selectedComponent,
+      // Store pin information for connections
+      pins: getComponentPins(selectedComponent, snappedPoint.x, snappedPoint.y, rotation),
     };
     
     addObject(componentObject);
-    onComponentPlace?.(selectedComponent, previewPosition);
+    onComponentPlace?.(selectedComponent, snappedPoint);
     
     // Reset preview
     setPreviewPosition(null);
-  }, [isActive, selectedComponent, previewPosition, rotation, addObject, onComponentPlace]);
+  }, [isActive, selectedComponent, rotation, addObject, onComponentPlace, snapToGrid]);
 
   // Handle key events for rotation
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -163,6 +185,7 @@ export const ComponentRenderer: React.FC<ComponentRendererProps> = ({
           return (
             <Group
               key={component.id}
+              name={component.id}
               onClick={() => onComponentSelect?.(component.id)}
             >
               <ComponentSymbol
