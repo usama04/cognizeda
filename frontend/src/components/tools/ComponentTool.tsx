@@ -19,7 +19,7 @@ export const useComponentTool = ({
 }: ComponentToolProps) => {
   const [previewPosition, setPreviewPosition] = useState<Point | null>(null);
   const [rotation, setRotation] = useState(0);
-  const { gridConfig, addObject } = useCanvasStore();
+  const { gridConfig, addObject, objects: existingObjects } = useCanvasStore();
 
   // Snap point to grid if enabled
   const snapToGrid = useCallback((point: Point): Point => {
@@ -70,9 +70,25 @@ export const useComponentTool = ({
     
     const snappedPoint = snapToGrid(worldPosition);
     
-    // Generate unique reference designator
-    const refCounter = Math.floor(Math.random() * 1000);
-    const reference = `${selectedComponent.reference_prefix}${refCounter}`;
+    // Generate sequential reference designator
+    const existingComponents = existingObjects.filter(obj => 
+      obj.type === 'component' && 
+      obj.reference?.startsWith(selectedComponent.reference_prefix)
+    );
+    
+    // Find the highest number for this prefix
+    let maxNumber = 0;
+    existingComponents.forEach(comp => {
+      if (comp.reference) {
+        const numberPart = comp.reference.substring(selectedComponent.reference_prefix.length);
+        const num = parseInt(numberPart, 10);
+        if (!isNaN(num) && num > maxNumber) {
+          maxNumber = num;
+        }
+      }
+    });
+    
+    const reference = `${selectedComponent.reference_prefix}${maxNumber + 1}`;
     
     // Create component object
     const componentObject: CanvasObject = {
@@ -99,7 +115,7 @@ export const useComponentTool = ({
     
     // Reset preview
     setPreviewPosition(null);
-  }, [isActive, selectedComponent, rotation, addObject, onComponentPlace, snapToGrid]);
+  }, [isActive, selectedComponent, rotation, addObject, onComponentPlace, snapToGrid, existingObjects]);
 
   // Handle key events for rotation
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -154,7 +170,7 @@ export const useComponentTool = ({
 // Component rendering for placed components
 interface ComponentRendererProps {
   components: CanvasObject[];
-  onComponentSelect?: (componentId: string) => void;
+  onComponentSelect?: (componentId: string, event: Konva.KonvaEventObject<MouseEvent>) => void;
 }
 
 export const ComponentRenderer: React.FC<ComponentRendererProps> = ({ 
@@ -186,7 +202,10 @@ export const ComponentRenderer: React.FC<ComponentRendererProps> = ({
             <Group
               key={component.id}
               name={component.id}
-              onClick={() => onComponentSelect?.(component.id)}
+              onMouseDown={(e) => {
+                e.cancelBubble = true; // Prevent event bubbling
+                onComponentSelect?.(component.id, e);
+              }}
             >
               <ComponentSymbol
                 component={componentData}
