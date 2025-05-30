@@ -303,7 +303,7 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
 // Wire rendering component for completed wires
 interface WireRendererProps {
   wires: CanvasObject[];
-  onWireSelect?: (wireId: string) => void;
+  onWireSelect?: (wireId: string, event: Konva.KonvaEventObject<MouseEvent>) => void;
 }
 
 export const WireRenderer: React.FC<WireRendererProps> = ({ wires, onWireSelect }) => {
@@ -319,10 +319,14 @@ export const WireRenderer: React.FC<WireRendererProps> = ({ wires, onWireSelect 
             <React.Fragment key={wire.id}>
               {/* Wire line */}
               <Line
+                name={wire.id}
                 points={flatPoints}
                 stroke={wire.selected ? '#ef4444' : (wire.color || '#374151')}
                 strokeWidth={wire.selected ? 3 : (wire.width || 2)}
-                onClick={() => onWireSelect?.(wire.id)}
+                onMouseDown={(e) => {
+                  e.cancelBubble = true; // Prevent event bubbling
+                  onWireSelect?.(wire.id, e);
+                }}
               />
               
               {/* Junction points at each endpoint and corner */}
@@ -333,6 +337,10 @@ export const WireRenderer: React.FC<WireRendererProps> = ({ wires, onWireSelect 
                   y={point.y}
                   radius={2}
                   fill={wire.selected ? '#ef4444' : '#374151'}
+                  onMouseDown={(e) => {
+                    e.cancelBubble = true; // Prevent event bubbling
+                    onWireSelect?.(wire.id, e);
+                  }}
                 />
               ))}
             </React.Fragment>

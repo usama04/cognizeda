@@ -343,7 +343,20 @@ export const Canvas: React.FC<CanvasProps> = ({
           {/* Render wires */}
           <WireRenderer 
             wires={objects}
-            onWireSelect={(id) => selectObject(id)}
+            onWireSelect={(id, event) => {
+              // Handle wire selection directly when in SELECT mode
+              if (mode === CanvasMode.SELECT) {
+                const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                
+                // Select the wire if not already selected
+                if (!selectedObjects.includes(id)) {
+                  selectObject(id, isMultiSelect);
+                }
+                
+                // Start drag preparation
+                selectionTool.handleComponentClick(id, event);
+              }
+            }}
           />
         </Layer>
 
@@ -363,6 +376,9 @@ export const Canvas: React.FC<CanvasProps> = ({
           
           {/* Selection box */}
           {selectionTool.renderSelectionBox()}
+          
+          {/* Pin snap indicator for wire editing */}
+          {selectionTool.renderPinSnapIndicator()}
         </Layer>
       </Stage>
 
