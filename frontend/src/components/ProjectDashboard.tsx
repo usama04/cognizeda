@@ -15,7 +15,7 @@ export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ onProjectOpe
   const [newProject, setNewProject] = useState<ProjectCreate>({
     name: '',
     description: '',
-    project_type: 'schematic'
+    project_type: 'project' // Always project type
   });
 
   // Load projects
@@ -42,7 +42,7 @@ export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ onProjectOpe
       const created = await projectApi.create(newProject);
       setProjects(prev => [created, ...prev]);
       setShowCreateModal(false);
-      setNewProject({ name: '', description: '', project_type: 'schematic' });
+      setNewProject({ name: '', description: '', project_type: 'project' });
       // Automatically open the new project
       onProjectOpen(created);
     } catch (err) {
@@ -139,7 +139,7 @@ export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ onProjectOpe
                     {formatDate(project.updated_at)}
                   </div>
                   <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs">
-                    {project.project_type}
+                    Project
                   </span>
                 </div>
 
@@ -196,18 +196,9 @@ export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ onProjectOpe
               </div>
 
               <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Project Type
-                </label>
-                <select
-                  value={newProject.project_type || 'schematic'}
-                  onChange={(e) => setNewProject(prev => ({ ...prev, project_type: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                >
-                  <option value="schematic">Schematic</option>
-                  <option value="pcb">PCB</option>
-                  <option value="mixed">Mixed Signal</option>
-                </select>
+                <p className="text-sm text-gray-600">
+                  Create a new project that can contain multiple schematics and PCB designs.
+                </p>
               </div>
 
               <div className="flex space-x-3">
@@ -215,7 +206,7 @@ export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ onProjectOpe
                   type="button"
                   onClick={() => {
                     setShowCreateModal(false);
-                    setNewProject({ name: '', description: '', project_type: 'schematic' });
+                    setNewProject({ name: '', description: '', project_type: 'project' });
                   }}
                   className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors"
                 >

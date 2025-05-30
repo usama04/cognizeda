@@ -9,11 +9,16 @@ import {
   ZoomIn,
   ZoomOut,
   Grid3X3,
-  Layers
+  Layers,
+  Plus
 } from 'lucide-react';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { CanvasMode } from '../../types/canvas';
 import type { ToolConfig } from '../../types/canvas';
+
+interface ToolbarProps {
+  onOpenComponentLibrary?: () => void;
+}
 
 const tools: ToolConfig[] = [
   {
@@ -75,7 +80,7 @@ const iconComponents = {
   Ruler,
 };
 
-export const Toolbar: React.FC = () => {
+export const Toolbar: React.FC<ToolbarProps> = ({ onOpenComponentLibrary }) => {
   const { mode, setMode, zoom, setZoom, gridConfig, updateGridConfig } = useCanvasStore();
 
   const handleZoomIn = () => {
@@ -174,6 +179,18 @@ export const Toolbar: React.FC = () => {
 
       {/* Spacer */}
       <div className="flex-1" />
+
+      {/* Add Component button */}
+      <div className="flex items-center space-x-2 pr-2 mr-2 border-r border-gray-200">
+        <button
+          onClick={onOpenComponentLibrary}
+          className="flex items-center px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm font-medium"
+          title="Add Component (A)"
+        >
+          <Plus className="w-4 h-4 mr-1" />
+          Add Component
+        </button>
+      </div>
 
       {/* Layers button */}
       <button

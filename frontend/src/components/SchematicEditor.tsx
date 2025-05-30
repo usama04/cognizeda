@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Canvas } from './canvas/Canvas';
 import { Toolbar } from './toolbar/Toolbar';
-import { ComponentLibrary } from './panels/ComponentLibrary';
+import { ProjectNavigationPanel } from './panels/ProjectNavigationPanel';
 import { PropertiesPanel } from './panels/PropertiesPanel';
-import type { ComponentResponse, ProjectResponse } from '../types/api';
+import { ComponentLibraryModal } from './modals/ComponentLibraryModal';
+import { CreateSchematicModal } from './modals/CreateSchematicModal';
+import type { ComponentResponse, ProjectResponse, SchematicResponse } from '../types/api';
 import { useCanvasStore } from '../stores/canvasStore';
 import { ArrowLeft } from 'lucide-react';
 
@@ -15,6 +17,10 @@ interface SchematicEditorProps {
 export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBackToDashboard }) => {
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   const [selectedComponent, setSelectedComponent] = useState<ComponentResponse | null>(null);
+  const [currentSchematic, setCurrentSchematic] = useState<SchematicResponse | null>(null);
+  const [showComponentLibrary, setShowComponentLibrary] = useState(false);
+  const [showCreateSchematic, setShowCreateSchematic] = useState(false);
+  const [refreshProjectNav, setRefreshProjectNav] = useState(0);
   
   // Get selected objects from canvas store
   const { selectedObjects, objects } = useCanvasStore();
@@ -42,6 +48,7 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
 
   const handleComponentSelect = (component: ComponentResponse) => {
     setSelectedComponent(component);
+    setShowComponentLibrary(false); // Close modal after selection
     console.log('Selected component:', component);
     // TODO: Implement component placement on canvas
   };
@@ -49,6 +56,27 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
   const handlePropertyChange = (property: string, value: any) => {
     console.log('Property change:', property, value);
     // TODO: Implement property updates
+  };
+
+  const handleCreateNewSchematic = () => {
+    if (project) {
+      setShowCreateSchematic(true);
+    } else {
+      console.log('No project available for schematic creation');
+    }
+  };
+
+  const handleSchematicCreated = (schematic: SchematicResponse) => {
+    console.log('Schematic created:', schematic);
+    setCurrentSchematic(schematic);
+    setRefreshProjectNav(prev => prev + 1); // Trigger refresh
+    // TODO: Load schematic data into canvas
+  };
+
+  const handleOpenSchematic = (schematic: SchematicResponse) => {
+    setCurrentSchematic(schematic);
+    console.log('Opening schematic:', schematic);
+    // TODO: Load schematic data into canvas
   };
 
   return (
@@ -84,13 +112,25 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
       )}
 
       {/* Toolbar */}
-      <Toolbar />
+      <Toolbar onOpenComponentLibrary={() => setShowComponentLibrary(true)} />
       
       {/* Main editor area */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left sidebar - Component library */}
+        {/* Left sidebar - Project Navigation */}
         <div className="w-80 bg-white border-r border-gray-200 flex flex-col">
-          <ComponentLibrary onComponentSelect={handleComponentSelect} />
+          {project ? (
+            <ProjectNavigationPanel 
+              project={project}
+              onCreateNewSchematic={handleCreateNewSchematic}
+              onOpenSchematic={handleOpenSchematic}
+              activeFile={currentSchematic ? { type: 'schematic', id: currentSchematic.id } : undefined}
+              refreshTrigger={refreshProjectNav}
+            />
+          ) : (
+            <div className="p-4 text-center text-gray-500">
+              <p>No project loaded</p>
+            </div>
+          )}
         </div>
 
         {/* Canvas area */}
@@ -112,9 +152,26 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
         </div>
       </div>
 
+      {/* Component Library Modal */}
+      <ComponentLibraryModal
+        isOpen={showComponentLibrary}
+        onClose={() => setShowComponentLibrary(false)}
+        onComponentSelect={handleComponentSelect}
+      />
+
+      {/* Create Schematic Modal */}
+      {project && (
+        <CreateSchematicModal
+          isOpen={showCreateSchematic}
+          onClose={() => setShowCreateSchematic(false)}
+          project={project}
+          onSchematicCreated={handleSchematicCreated}
+        />
+      )}
+
       {/* Status bar */}
       <div className="h-8 bg-gray-100 border-t border-gray-200 px-4 flex items-center text-sm text-gray-600">
-        <span>Ready</span>
+        <span>{currentSchematic ? `Editing: ${currentSchematic.name}` : 'Ready'}</span>
         <div className="ml-auto">
           <span className="mr-4">Grid: {useCanvasStore.getState().gridConfig.size}px</span>
           <span>Selected: {selectedObjects.length} object{selectedObjects.length !== 1 ? 's' : ''}</span>
