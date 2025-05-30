@@ -3,22 +3,36 @@ import { Stage, Layer, Rect } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { Grid } from './Grid';
+import { PageBorder } from './PageBorder';
+import { SchematicTitleBlock } from './SchematicTitleBlock';
 import { CanvasMode } from '../../types/canvas';
-import type { ComponentResponse } from '../../types/api';
+import type { ComponentResponse, SchematicResponse, ProjectResponse } from '../../types/api';
 import { WireRenderer, useWireTool } from '../tools/WireTool';
 import { ComponentRenderer, useComponentTool } from '../tools/ComponentTool';
+import { schematicApi } from '../../api/services';
 
 interface CanvasProps {
   width: number;
   height: number;
   selectedComponent?: ComponentResponse | null;
+  hasActiveSchematic?: boolean;
+  currentSchematic?: SchematicResponse | null;
+  project?: ProjectResponse | null;
 }
 
-export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent }) => {
+export const Canvas: React.FC<CanvasProps> = ({ 
+  width, 
+  height, 
+  selectedComponent, 
+  hasActiveSchematic = false,
+  currentSchematic,
+  project 
+}) => {
   const stageRef = useRef<any>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [lastPointerPosition, setLastPointerPosition] = useState({ x: 0, y: 0 });
   const [cursorPosition, setCursorPosition] = useState({ x: 0, y: 0 });
+  const [totalSchematics, setTotalSchematics] = useState<number>(1);
 
   const {
     mode,
@@ -205,6 +219,23 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent
     }
   }, [mode, isPanning]);
 
+  // Fetch total schematics for project
+  useEffect(() => {
+    const fetchTotalSchematics = async () => {
+      if (project?.id) {
+        try {
+          const schematics = await schematicApi.getByProject(project.id);
+          setTotalSchematics(schematics.length || 1);
+        } catch (error) {
+          console.error('Failed to fetch project schematics:', error);
+          setTotalSchematics(1);
+        }
+      }
+    };
+
+    fetchTotalSchematics();
+  }, [project?.id]);
+
   // Handle keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -251,14 +282,47 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent
             y={-offset.y / zoom}
             width={width / zoom}
             height={height / zoom}
-            fill="#f9fafb"
+            fill="#f8f9fa"
           />
-          <Grid
-            width={width / zoom}
-            height={height / zoom}
-            config={gridConfig}
-            scale={1}
-          />
+          {/* Only render grid when a schematic is active - inside page boundaries */}
+          {hasActiveSchematic && currentSchematic && (
+            <Grid
+              width={width / zoom}
+              height={height / zoom}
+              config={gridConfig}
+              scale={1}
+              pageSize={currentSchematic.page_size || 'A4'}
+              orientation={currentSchematic.orientation || 'landscape'}
+            />
+          )}
+          
+          {/* Render page border when schematic is active */}
+          {hasActiveSchematic && currentSchematic && (
+            <PageBorder
+              pageSize={currentSchematic.page_size || 'A4'}
+              orientation={currentSchematic.orientation || 'landscape'}
+              scale={1}
+            />
+          )}
+          
+          {/* Render title block when schematic is active */}
+          {hasActiveSchematic && currentSchematic && (
+            <SchematicTitleBlock
+              pageSize={currentSchematic.page_size || 'A4'}
+              orientation={currentSchematic.orientation || 'landscape'}
+              scale={1}
+              titleBlockInfo={{
+                sheetNumber: currentSchematic.sheet_number || 1,
+                totalSheets: totalSchematics,
+                fileName: `${currentSchematic.name}.kicad_sch`,
+                title: currentSchematic.name,
+                size: currentSchematic.page_size || 'A4',
+                date: new Date(currentSchematic.created_at).toISOString().split('T')[0],
+                revision: '1.0',
+                kicadVersion: 'KiCad E.D.A. kicad 7.0.8'
+              }}
+            />
+          )}
         </Layer>
 
         {/* Objects layer */}
@@ -291,10 +355,29 @@ export const Canvas: React.FC<CanvasProps> = ({ width, height, selectedComponent
         <span>Zoom: {Math.round(zoom * 100)}%</span>
         <span className="ml-4">Mode: {mode}</span>
         <span className="ml-4">Cursor: {Math.round(cursorPosition.x)}, {Math.round(cursorPosition.y)}</span>
+        {hasActiveSchematic && (
+          <span className="ml-4">Grid: {gridConfig.visible ? 'On' : 'Off'}</span>
+        )}
       </div>
       
+      {/* Schematic status message */}
+      {!hasActiveSchematic && (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="text-center text-gray-500">
+            <div className="text-6xl mb-4 opacity-50">
+              📐
+            </div>
+            <h2 className="text-xl font-medium mb-2">No Schematic Active</h2>
+            <p className="text-sm max-w-md">
+              Create a new schematic or open an existing one from the project navigation panel to start drawing.
+              The grid and drawing tools will become available once a schematic is active.
+            </p>
+          </div>
+        </div>
+      )}
+      
       {/* Wire drawing instructions */}
-      {mode === CanvasMode.WIRE && wireTool.isDrawing && (
+      {mode === CanvasMode.WIRE && wireTool.isDrawing && hasActiveSchematic && (
         <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-blue-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm">
           Click to add points • Double-click or press Enter to complete wire • Press Escape to cancel
         </div>

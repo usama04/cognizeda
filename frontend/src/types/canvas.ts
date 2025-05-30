@@ -16,6 +16,12 @@ export interface Point {
   y: number;
 }
 
+// Grid units
+export enum GridUnits {
+  METRIC = 'metric',
+  IMPERIAL = 'imperial',
+}
+
 // Grid configuration
 export interface GridConfig {
   size: number;
@@ -24,6 +30,7 @@ export interface GridConfig {
   snap: boolean;
   color: string;
   majorColor: string;
+  units: GridUnits;
 }
 
 // Layer configuration

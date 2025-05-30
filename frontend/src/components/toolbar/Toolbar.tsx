@@ -10,14 +10,17 @@ import {
   ZoomOut,
   Grid3X3,
   Layers,
-  Plus
+  Plus,
+  ToggleLeft,
+  ToggleRight
 } from 'lucide-react';
 import { useCanvasStore } from '../../stores/canvasStore';
-import { CanvasMode } from '../../types/canvas';
+import { CanvasMode, GridUnits } from '../../types/canvas';
 import type { ToolConfig } from '../../types/canvas';
 
 interface ToolbarProps {
   onOpenComponentLibrary?: () => void;
+  hasActiveSchematic?: boolean;
 }
 
 const tools: ToolConfig[] = [
@@ -80,8 +83,8 @@ const iconComponents = {
   Ruler,
 };
 
-export const Toolbar: React.FC<ToolbarProps> = ({ onOpenComponentLibrary }) => {
-  const { mode, setMode, zoom, setZoom, gridConfig, updateGridConfig } = useCanvasStore();
+export const Toolbar: React.FC<ToolbarProps> = ({ onOpenComponentLibrary, hasActiveSchematic = false }) => {
+  const { mode, setMode, zoom, setZoom, gridConfig, updateGridConfig, toggleGridUnits } = useCanvasStore();
 
   const handleZoomIn = () => {
     setZoom(zoom * 1.2);
@@ -109,16 +112,23 @@ export const Toolbar: React.FC<ToolbarProps> = ({ onOpenComponentLibrary }) => {
       <div className="flex items-center space-x-1 pr-2 mr-2 border-r border-gray-200">
         {tools.map((tool) => {
           const IconComponent = iconComponents[tool.icon as keyof typeof iconComponents];
+          // Disable drawing tools when no schematic is active
+          const isDrawingTool = ['wire', 'component', 'text', 'measure'].includes(tool.id);
+          const isDisabled = isDrawingTool && !hasActiveSchematic;
+          
           return (
             <button
               key={tool.id}
-              onClick={() => setMode(tool.mode)}
+              onClick={isDisabled ? undefined : () => setMode(tool.mode)}
+              disabled={isDisabled}
               className={`p-2 rounded transition-colors ${
-                mode === tool.mode
+                isDisabled
+                  ? 'opacity-50 cursor-not-allowed text-gray-400'
+                  : mode === tool.mode
                   ? 'bg-eda-primary text-white'
                   : 'hover:bg-gray-100 text-gray-700'
               }`}
-              title={`${tool.name} (${tool.hotkey})`}
+              title={isDisabled ? `${tool.name} - Create or open a schematic first` : `${tool.name} (${tool.hotkey})`}
             >
               <IconComponent size={20} />
             </button>
@@ -152,28 +162,46 @@ export const Toolbar: React.FC<ToolbarProps> = ({ onOpenComponentLibrary }) => {
       </div>
 
       {/* Grid controls */}
-      <div className="flex items-center space-x-1">
+      <div className="flex items-center space-x-1 pr-2 mr-2 border-r border-gray-200">
         <button
-          onClick={toggleGrid}
+          onClick={hasActiveSchematic ? toggleGrid : undefined}
+          disabled={!hasActiveSchematic}
           className={`p-2 rounded transition-colors ${
-            gridConfig.visible
-              ? 'bg-gray-200 text-gray-900'
-              : 'hover:bg-gray-100 text-gray-700'
+            !hasActiveSchematic
+              ? 'opacity-50 cursor-not-allowed text-gray-400'
+              : gridConfig.visible
+              ? 'bg-blue-500 text-white shadow-sm'
+              : 'hover:bg-gray-100 text-gray-700 border border-gray-300'
           }`}
-          title="Toggle Grid"
+          title={hasActiveSchematic ? `Grid: ${gridConfig.visible ? 'ON' : 'OFF'} - Click to toggle` : "Create or open a schematic to use grid"}
         >
           <Grid3X3 size={20} />
         </button>
         <button
-          onClick={toggleSnap}
+          onClick={hasActiveSchematic ? toggleSnap : undefined}
+          disabled={!hasActiveSchematic}
           className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
-            gridConfig.snap
-              ? 'bg-gray-200 text-gray-900'
-              : 'hover:bg-gray-100 text-gray-700'
+            !hasActiveSchematic
+              ? 'opacity-50 cursor-not-allowed text-gray-400'
+              : gridConfig.snap
+              ? 'bg-green-500 text-white shadow-sm'
+              : 'hover:bg-gray-100 text-gray-700 border border-gray-300'
           }`}
-          title="Toggle Snap to Grid"
+          title={hasActiveSchematic ? `Snap: ${gridConfig.snap ? 'ON' : 'OFF'} - Click to toggle` : "Create or open a schematic to use snap"}
         >
           Snap
+        </button>
+        <button
+          onClick={hasActiveSchematic ? toggleGridUnits : undefined}
+          disabled={!hasActiveSchematic}
+          className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+            !hasActiveSchematic
+              ? 'opacity-50 cursor-not-allowed text-gray-400'
+              : 'hover:bg-gray-100 text-gray-700 border border-gray-300'
+          }`}
+          title={hasActiveSchematic ? `Units: ${gridConfig.units.toUpperCase()} - Click to toggle` : "Create or open a schematic to change units"}
+        >
+          {gridConfig.units === GridUnits.METRIC ? 'mm' : 'in'}
         </button>
       </div>
 
@@ -183,9 +211,14 @@ export const Toolbar: React.FC<ToolbarProps> = ({ onOpenComponentLibrary }) => {
       {/* Add Component button */}
       <div className="flex items-center space-x-2 pr-2 mr-2 border-r border-gray-200">
         <button
-          onClick={onOpenComponentLibrary}
-          className="flex items-center px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm font-medium"
-          title="Add Component (A)"
+          onClick={hasActiveSchematic ? onOpenComponentLibrary : undefined}
+          disabled={!hasActiveSchematic}
+          className={`flex items-center px-3 py-2 rounded-md transition-colors text-sm font-medium ${
+            hasActiveSchematic
+              ? 'bg-blue-600 text-white hover:bg-blue-700'
+              : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+          }`}
+          title={hasActiveSchematic ? "Add Component (A)" : "Create or open a schematic to add components"}
         >
           <Plus className="w-4 h-4 mr-1" />
           Add Component
