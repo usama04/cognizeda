@@ -9,6 +9,7 @@ import { CanvasMode } from '../../types/canvas';
 import type { ComponentResponse, SchematicResponse, ProjectResponse } from '../../types/api';
 import { WireRenderer, useWireTool } from '../tools/WireTool';
 import { ComponentRenderer, useComponentTool } from '../tools/ComponentTool';
+import { useSelectionTool, SelectionIndicators } from '../tools/SelectionTool';
 import { schematicApi } from '../../api/services';
 
 interface CanvasProps {
@@ -62,6 +63,10 @@ export const Canvas: React.FC<CanvasProps> = ({
       console.log('Component placed:', component.name, 'at', position);
     }
   });
+  
+  const selectionTool = useSelectionTool({
+    isActive: mode === CanvasMode.SELECT,
+  });
 
   // Handle wheel event for zooming
   const handleWheel = useCallback((e: KonvaEventObject<WheelEvent>) => {
@@ -107,26 +112,7 @@ export const Canvas: React.FC<CanvasProps> = ({
     }
     
     if (mode === CanvasMode.SELECT) {
-      // Check if we clicked on a component
-      const clickedComponent = event.target;
-      const clickStage = event.target.getStage();
-      
-      // If we clicked on a component (not the stage itself)
-      if (clickedComponent !== clickStage) {
-        // Find the component in our objects
-        const componentGroup = clickedComponent.findAncestor('Group');
-        if (componentGroup) {
-          // Extract component ID and select it
-          const componentId = componentGroup.name(); // We'll need to set this
-          if (componentId) {
-            selectObject(componentId, event.evt.ctrlKey || event.evt.metaKey);
-            return;
-          }
-        }
-      } else {
-        // Clicked on empty space - deselect all
-        deselectAll();
-      }
+      selectionTool.handleMouseDown(event);
       return;
     }
     
@@ -141,7 +127,7 @@ export const Canvas: React.FC<CanvasProps> = ({
         }
       }
     }
-  }, [mode, wireTool, componentTool, deselectAll, selectObject]);
+  }, [mode, wireTool, componentTool, selectionTool]);
 
   // Handle mouse move for panning and tools
   const handleMouseMove = useCallback((e: KonvaEventObject<MouseEvent>) => {
@@ -166,6 +152,10 @@ export const Canvas: React.FC<CanvasProps> = ({
       componentTool.handleMouseMove(e);
     }
     
+    if (mode === CanvasMode.SELECT) {
+      selectionTool.handleMouseMove(e);
+    }
+    
     // Handle panning
     if (!isPanning) return;
 
@@ -184,7 +174,7 @@ export const Canvas: React.FC<CanvasProps> = ({
     });
 
     setLastPointerPosition(panPointer);
-  }, [isPanning, lastPointerPosition, offset, setOffset, mode, wireTool, componentTool]);
+  }, [isPanning, lastPointerPosition, offset, setOffset, mode, wireTool, componentTool, selectionTool]);
 
   // Handle mouse up
   const handleMouseUp = useCallback(() => {
@@ -193,8 +183,12 @@ export const Canvas: React.FC<CanvasProps> = ({
       wireTool.handleStageMouseUp();
     }
     
+    if (mode === CanvasMode.SELECT) {
+      selectionTool.handleMouseUp();
+    }
+    
     setIsPanning(false);
-  }, [mode, wireTool]);
+  }, [mode, wireTool, selectionTool]);
 
   // Set cursor based on mode
   useEffect(() => {
@@ -330,7 +324,20 @@ export const Canvas: React.FC<CanvasProps> = ({
           {/* Render components */}
           <ComponentRenderer 
             components={objects}
-            onComponentSelect={(id) => selectObject(id)}
+            onComponentSelect={(id, event) => {
+              // Handle component selection directly when in SELECT mode
+              if (mode === CanvasMode.SELECT) {
+                const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                
+                // Select the component if not already selected
+                if (!selectedObjects.includes(id)) {
+                  selectObject(id, isMultiSelect);
+                }
+                
+                // Start drag preparation
+                selectionTool.handleComponentClick(id, event);
+              }
+            }}
           />
           
           {/* Render wires */}
@@ -347,6 +354,15 @@ export const Canvas: React.FC<CanvasProps> = ({
           
           {/* Component tool preview */}
           {componentTool.renderComponentPreview()}
+          
+          {/* Selection indicators */}
+          <SelectionIndicators 
+            selectedObjectIds={selectedObjects}
+            objects={objects}
+          />
+          
+          {/* Selection box */}
+          {selectionTool.renderSelectionBox()}
         </Layer>
       </Stage>
 
