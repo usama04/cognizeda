@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { CanvasMode } from '../types/canvas';
+import { CanvasMode, GridUnits } from '../types/canvas';
 import type { 
   CanvasState, 
   Point, 
@@ -18,6 +18,7 @@ interface CanvasStore extends CanvasState {
   setZoom: (zoom: number) => void;
   setOffset: (offset: Point) => void;
   updateGridConfig: (config: Partial<GridConfig>) => void;
+  toggleGridUnits: () => void;
   
   // Layer management
   addLayer: (layer: LayerConfig) => void;
@@ -49,8 +50,9 @@ const defaultGridConfig: GridConfig = {
   majorSize: 50,
   visible: true,
   snap: true,
-  color: '#e5e7eb',
-  majorColor: '#d1d5db',
+  color: '#e5e7eb', // Back to light gray for grid lines
+  majorColor: '#d1d5db', // Light gray for major lines
+  units: GridUnits.METRIC, // Default to metric
 };
 
 const defaultLayers: LayerConfig[] = [
@@ -68,10 +70,10 @@ const defaultLayers: LayerConfig[] = [
 export const useCanvasStore = create<CanvasStore>()(
   devtools(
     (set, get) => ({
-      // Initial state
+      // Initial state - center the view better for the page
       mode: CanvasMode.SELECT,
       zoom: 1,
-      offset: { x: 0, y: 0 },
+      offset: { x: -50, y: -30 }, // Slight offset to better center the page
       gridConfig: defaultGridConfig,
       layers: defaultLayers,
       activeLayerId: 'default',
@@ -87,6 +89,17 @@ export const useCanvasStore = create<CanvasStore>()(
       updateGridConfig: (config) => 
         set((state) => ({ 
           gridConfig: { ...state.gridConfig, ...config } 
+        })),
+
+      toggleGridUnits: () =>
+        set((state) => ({
+          gridConfig: {
+            ...state.gridConfig,
+            units: state.gridConfig.units === GridUnits.METRIC ? GridUnits.IMPERIAL : GridUnits.METRIC,
+            // Update grid sizes based on units
+            size: state.gridConfig.units === GridUnits.METRIC ? 25.4 : 10, // Switch between mm and inches
+            majorSize: state.gridConfig.units === GridUnits.METRIC ? 127 : 50, // 5 inches or 50mm
+          }
         })),
 
       // Layer management

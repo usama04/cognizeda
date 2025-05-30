@@ -7,6 +7,7 @@ import { ComponentLibraryModal } from './modals/ComponentLibraryModal';
 import { CreateSchematicModal } from './modals/CreateSchematicModal';
 import type { ComponentResponse, ProjectResponse, SchematicResponse } from '../types/api';
 import { useCanvasStore } from '../stores/canvasStore';
+import { CanvasMode } from '../types/canvas';
 import { ArrowLeft } from 'lucide-react';
 
 interface SchematicEditorProps {
@@ -23,7 +24,7 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
   const [refreshProjectNav, setRefreshProjectNav] = useState(0);
   
   // Get selected objects from canvas store
-  const { selectedObjects, objects } = useCanvasStore();
+  const { selectedObjects, objects, mode, setMode } = useCanvasStore();
   
   // Get the first selected object for properties panel
   const selectedObject = selectedObjects.length > 0 
@@ -45,6 +46,14 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
     window.addEventListener('resize', updateDimensions);
     return () => window.removeEventListener('resize', updateDimensions);
   }, []);
+
+  // Reset drawing mode when no schematic is active
+  useEffect(() => {
+    const drawingModes = [CanvasMode.WIRE, CanvasMode.COMPONENT, CanvasMode.TEXT, CanvasMode.MEASURE];
+    if (!currentSchematic && drawingModes.includes(mode)) {
+      setMode(CanvasMode.SELECT);
+    }
+  }, [currentSchematic, mode, setMode]);
 
   const handleComponentSelect = (component: ComponentResponse) => {
     setSelectedComponent(component);
@@ -112,7 +121,10 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
       )}
 
       {/* Toolbar */}
-      <Toolbar onOpenComponentLibrary={() => setShowComponentLibrary(true)} />
+      <Toolbar 
+        onOpenComponentLibrary={() => setShowComponentLibrary(true)} 
+        hasActiveSchematic={currentSchematic !== null}
+      />
       
       {/* Main editor area */}
       <div className="flex-1 flex overflow-hidden">
@@ -139,6 +151,9 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
             width={dimensions.width} 
             height={dimensions.height}
             selectedComponent={selectedComponent}
+            hasActiveSchematic={currentSchematic !== null}
+            currentSchematic={currentSchematic}
+            project={project}
           />
         </div>
 
@@ -171,9 +186,11 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
 
       {/* Status bar */}
       <div className="h-8 bg-gray-100 border-t border-gray-200 px-4 flex items-center text-sm text-gray-600">
-        <span>{currentSchematic ? `Editing: ${currentSchematic.name}` : 'Ready'}</span>
+        <span>{currentSchematic ? `Editing: ${currentSchematic.name}` : 'No schematic active - Create or open a schematic to start drawing'}</span>
         <div className="ml-auto">
-          <span className="mr-4">Grid: {useCanvasStore.getState().gridConfig.size}px</span>
+          {currentSchematic && (
+            <span className="mr-4">Grid: {useCanvasStore.getState().gridConfig.size}px</span>
+          )}
           <span>Selected: {selectedObjects.length} object{selectedObjects.length !== 1 ? 's' : ''}</span>
         </div>
       </div>
