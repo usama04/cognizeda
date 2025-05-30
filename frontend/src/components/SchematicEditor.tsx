@@ -146,7 +146,12 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
         </div>
 
         {/* Canvas area */}
-        <div id="canvas-container" className="flex-1 relative">
+        <div 
+          id="canvas-container" 
+          className="flex-1 relative focus:outline-none" 
+          tabIndex={0}
+          style={{ outline: 'none' }}
+        >
           <Canvas 
             width={dimensions.width} 
             height={dimensions.height}

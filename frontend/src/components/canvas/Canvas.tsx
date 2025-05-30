@@ -100,6 +100,11 @@ export const Canvas: React.FC<CanvasProps> = ({
 
   // Handle mouse down for panning and tools
   const handleMouseDown = useCallback((event: KonvaEventObject<MouseEvent>) => {
+    // Focus the canvas container when clicked to enable keyboard events
+    const canvasContainer = document.getElementById('canvas-container');
+    if (canvasContainer) {
+      canvasContainer.focus();
+    }
     // Handle tool-specific interactions
     if (mode === CanvasMode.WIRE) {
       wireTool.handleStageMouseDown(event);
@@ -230,17 +235,127 @@ export const Canvas: React.FC<CanvasProps> = ({
     fetchTotalSchematics();
   }, [project?.id]);
 
-  // Handle keyboard shortcuts
+  // Handle keyboard shortcuts including arrow key movement
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Implement keyboard shortcuts here
+      // Only handle keyboard events when canvas is focused or we have selected objects
+      // Avoid handling events when user is typing in inputs/textareas
+      const activeElement = document.activeElement;
+      const isTyping = activeElement?.tagName === 'INPUT' || 
+                       activeElement?.tagName === 'TEXTAREA' || 
+                       activeElement?.contentEditable === 'true';
+      
+      if (isTyping) return;
+      
+      // Only handle arrow keys if we have selected objects
+      const isArrowKey = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key);
+      if (isArrowKey && selectedObjects.length === 0) return;
+      
+      // Handle Delete/Backspace
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (selectedObjects.length > 0) {
+          e.preventDefault();
           useCanvasStore.getState().deleteSelectedObjects();
         }
-      } else if (e.ctrlKey && e.key === 'a') {
+      } 
+      // Handle Select All
+      else if (e.ctrlKey && e.key === 'a') {
         e.preventDefault();
         useCanvasStore.getState().selectAll();
+      }
+      // Handle Arrow Key Movement
+      else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        if (selectedObjects.length > 0) {
+          e.preventDefault();
+          
+          // Calculate movement distance based on grid snap and modifiers
+          const { gridConfig } = useCanvasStore.getState();
+          let moveDistance = gridConfig.snap ? gridConfig.size : 10; // Default to 10px if grid snap is off
+          
+          // Fine movement with Shift (1px), Large movement with Ctrl (5x grid size)
+          if (e.shiftKey) {
+            moveDistance = 1; // Fine movement
+          } else if (e.ctrlKey) {
+            moveDistance = moveDistance * 5; // Large movement
+          }
+          
+          let deltaX = 0;
+          let deltaY = 0;
+          
+          switch (e.key) {
+            case 'ArrowUp':
+              deltaY = -moveDistance;
+              break;
+            case 'ArrowDown':
+              deltaY = moveDistance;
+              break;
+            case 'ArrowLeft':
+              deltaX = -moveDistance;
+              break;
+            case 'ArrowRight':
+              deltaX = moveDistance;
+              break;
+          }
+          
+          // Move all selected objects
+          const { objects, updateObject } = useCanvasStore.getState();
+          selectedObjects.forEach(objectId => {
+            const obj = objects.find(o => o.id === objectId);
+            if (obj) {
+              if (obj.type === 'wire' && obj.points) {
+                // Handle wire movement - move all points
+                const newPoints = obj.points.map(point => ({
+                  x: point.x + deltaX,
+                  y: point.y + deltaY
+                }));
+                
+                updateObject(objectId, {
+                  points: newPoints,
+                  // Also update x,y for consistency (first point)
+                  x: newPoints[0].x,
+                  y: newPoints[0].y
+                });
+              } else {
+                // Handle component movement - move x,y position
+                updateObject(objectId, {
+                  x: obj.x + deltaX,
+                  y: obj.y + deltaY
+                });
+              }
+            }
+          });
+          
+          console.log(`Moved ${selectedObjects.length} object(s) by (${deltaX}, ${deltaY})`);
+        }
+      }
+      // Handle Component Rotation with Space key
+      else if (e.key === ' ' || e.key === 'Spacebar') {
+        if (selectedObjects.length > 0 && mode === CanvasMode.SELECT) {
+          e.preventDefault();
+          
+          // Only rotate components (not wires)
+          const { objects, updateObject } = useCanvasStore.getState();
+          let rotatedCount = 0;
+          
+          selectedObjects.forEach(objectId => {
+            const obj = objects.find(o => o.id === objectId);
+            if (obj && obj.type === 'component') {
+              // Rotate by 90 degrees (components typically rotate in 90-degree increments)
+              const currentRotation = obj.rotation || 0;
+              const newRotation = (currentRotation + 90) % 360;
+              
+              updateObject(objectId, {
+                rotation: newRotation
+              });
+              
+              rotatedCount++;
+            }
+          });
+          
+          if (rotatedCount > 0) {
+            console.log(`Rotated ${rotatedCount} component(s) by 90 degrees`);
+          }
+        }
       }
     };
 
@@ -249,7 +364,12 @@ export const Canvas: React.FC<CanvasProps> = ({
   }, [selectedObjects]);
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-eda-canvas">
+    <div 
+      className="relative w-full h-full overflow-hidden bg-eda-canvas focus:outline-none" 
+      tabIndex={0}
+      onFocus={() => console.log('Canvas focused')}
+      onBlur={() => console.log('Canvas blurred')}
+    >
       <Stage
         ref={stageRef}
         width={width}
@@ -390,6 +510,9 @@ export const Canvas: React.FC<CanvasProps> = ({
         {hasActiveSchematic && (
           <span className="ml-4">Grid: {gridConfig.visible ? 'On' : 'Off'}</span>
         )}
+        {selectedObjects.length > 0 && (
+          <span className="ml-4 text-blue-600">Selected: {selectedObjects.length} • Use arrow keys to move</span>
+        )}
       </div>
       
       {/* Schematic status message */}
@@ -412,6 +535,13 @@ export const Canvas: React.FC<CanvasProps> = ({
       {mode === CanvasMode.WIRE && wireTool.isDrawing && hasActiveSchematic && (
         <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-blue-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm">
           Click to add points • Double-click or press Enter to complete wire • Press Escape to cancel
+        </div>
+      )}
+      
+      {/* Movement instructions when objects are selected */}
+      {selectedObjects.length > 0 && mode === CanvasMode.SELECT && (
+        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm">
+          Use arrow keys to move • Press Space to rotate components • Hold Shift for fine movement • Hold Ctrl for large steps
         </div>
       )}
     </div>
