@@ -145,6 +145,39 @@ export const schematicApi = {
     return response.data;
   },
 
+  // Update schematic from canvas data
+  updateFromCanvas: async (id: string, canvasData: any): Promise<SchematicResponse> => {
+    console.log('=== FRONTEND updateFromCanvas START ===');
+    console.log('updateFromCanvas called with:', { id, canvasDataKeys: Object.keys(canvasData) });
+    
+    const url = `/schematics/${id}/canvas`;
+    console.log('Constructed URL:', url);
+    console.log('apiClient baseURL:', apiClient.defaults.baseURL);
+    console.log('Expected full URL:', `${apiClient.defaults.baseURL}${url}`);
+    console.log('Request payload sample:', {
+      objectCount: canvasData.objects?.length || 0,
+      hasObjects: !!canvasData.objects,
+      dataKeys: Object.keys(canvasData)
+    });
+    
+    try {
+      console.log('Making PUT request...');
+      const response = await apiClient.put(url, canvasData);
+      console.log('=== REQUEST SUCCESS ===');
+      console.log('Response data:', response.data);
+      return response.data;
+    } catch (error) {
+      console.log('=== REQUEST FAILED ===');
+      console.log('Error:', error);
+      if (error.response) {
+        console.log('Response status:', error.response.status);
+        console.log('Response data:', error.response.data);
+        console.log('Response headers:', error.response.headers);
+      }
+      throw error;
+    }
+  },
+
   // Delete schematic
   delete: async (id: string): Promise<void> => {
     await apiClient.delete(`/schematics/${id}`);

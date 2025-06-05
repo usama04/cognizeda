@@ -64,6 +64,7 @@ export interface SchematicUpdate {
   sheet_number?: number | null;
   page_size?: string | null;
   orientation?: string | null;
+  cached_data?: Record<string, any> | null;
 }
 
 // PCB related types

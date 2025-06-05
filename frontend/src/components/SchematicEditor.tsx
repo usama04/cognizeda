@@ -8,7 +8,9 @@ import { CreateSchematicModal } from './modals/CreateSchematicModal';
 import type { ComponentResponse, ProjectResponse, SchematicResponse } from '../types/api';
 import { useCanvasStore } from '../stores/canvasStore';
 import { CanvasMode } from '../types/canvas';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Save, Download } from 'lucide-react';
+import { useAutosave } from '../hooks/useAutosave';
+import { schematicApi } from '../api/services';
 
 interface SchematicEditorProps {
   project?: ProjectResponse;
@@ -30,6 +32,25 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
   const selectedObject = selectedObjects.length > 0 
     ? objects.find(obj => obj.id === selectedObjects[0]) || null
     : null;
+
+  // Setup autosave functionality
+  const { saveNow, isSaving } = useAutosave({
+    currentSchematic,
+    project,
+    enabled: true,
+    delayMs: 5000 // 5 second delay
+  });
+
+  const handleDownload = async () => {
+    if (!currentSchematic) return;
+    
+    try {
+      const downloadUrl = await schematicApi.download(currentSchematic.id);
+      window.open(downloadUrl, '_blank');
+    } catch (error) {
+      console.error('Failed to download schematic:', error);
+    }
+  };
 
   useEffect(() => {
     const updateDimensions = () => {
@@ -115,6 +136,27 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
               <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
                 {project.status}
               </span>
+              {currentSchematic && (
+                <>
+                  <button
+                    onClick={saveNow}
+                    disabled={isSaving}
+                    className="flex items-center px-3 py-1 text-sm bg-blue-100 text-blue-700 hover:bg-blue-200 rounded transition-colors disabled:opacity-50"
+                    title="Save schematic now"
+                  >
+                    <Save className="w-3 h-3 mr-1" />
+                    {isSaving ? 'Saving...' : 'Save'}
+                  </button>
+                  <button
+                    onClick={handleDownload}
+                    className="flex items-center px-3 py-1 text-sm bg-green-100 text-green-700 hover:bg-green-200 rounded transition-colors"
+                    title="Download KiCad schematic file"
+                  >
+                    <Download className="w-3 h-3 mr-1" />
+                    Download
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -192,11 +234,22 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
       {/* Status bar */}
       <div className="h-8 bg-gray-100 border-t border-gray-200 px-4 flex items-center text-sm text-gray-600">
         <span>{currentSchematic ? `Editing: ${currentSchematic.name}` : 'No schematic active - Create or open a schematic to start drawing'}</span>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center space-x-4">
           {currentSchematic && (
-            <span className="mr-4">Grid: {useCanvasStore.getState().gridConfig.size}px</span>
+            <>
+              <span>Grid: {useCanvasStore.getState().gridConfig.size}px</span>
+              <span>Selected: {selectedObjects.length} object{selectedObjects.length !== 1 ? 's' : ''}</span>
+              {isSaving && (
+                <span className="flex items-center text-blue-600">
+                  <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse mr-2"></div>
+                  Autosaving...
+                </span>
+              )}
+              {!isSaving && (
+                <span className="text-green-600">Saved</span>
+              )}
+            </>
           )}
-          <span>Selected: {selectedObjects.length} object{selectedObjects.length !== 1 ? 's' : ''}</span>
         </div>
       </div>
     </div>
