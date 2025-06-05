@@ -3,9 +3,12 @@ import axios from 'axios';
 // Get the base URL from environment variables or use default
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
 
+// Ensure no trailing slash to avoid double slashes
+const baseURL = API_BASE_URL.endsWith('/') ? API_BASE_URL.slice(0, -1) : API_BASE_URL;
+
 // Create axios instance with default configuration
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: baseURL,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -15,6 +18,15 @@ export const apiClient = axios.create({
 // Request interceptor to add auth token when implemented
 apiClient.interceptors.request.use(
   (config) => {
+    // Log the full request details for debugging
+    console.log('Axios request interceptor - Full config:', {
+      method: config.method,
+      baseURL: config.baseURL,
+      url: config.url,
+      fullURL: `${config.baseURL}${config.url}`,
+      data: config.data ? 'Present' : 'None'
+    });
+    
     // TODO: Add authentication token when implemented
     // const token = getAuthToken();
     // if (token) {

@@ -31,6 +31,8 @@ interface CanvasStore extends CanvasState {
   updateObject: (objectId: string, updates: Partial<CanvasObject>) => void;
   deleteObject: (objectId: string) => void;
   deleteSelectedObjects: () => void;
+  setObjects: (objects: CanvasObject[]) => void;
+  clearObjects: () => void;
   
   // Selection
   selectObject: (objectId: string, multi?: boolean) => void;
@@ -152,6 +154,12 @@ export const useCanvasStore = create<CanvasStore>()(
           objects: state.objects.filter(obj => !state.selectedObjects.includes(obj.id)),
           selectedObjects: []
         })),
+
+      setObjects: (objects) =>
+        set({ objects, selectedObjects: [] }),
+
+      clearObjects: () =>
+        set({ objects: [], selectedObjects: [] }),
 
       // Selection
       selectObject: (objectId, multi = false) => 
