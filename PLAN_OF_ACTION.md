@@ -95,12 +95,13 @@ Building a web-based EDA tool similar to EasyEDA using:
   - [x] Symbol ID matching between lib_symbols and components
   - [x] Post-processing for KiCad compatibility
 
-**Current Status**: Fully functional schematic editor with KiCad export (symbols working)
+**Current Status**: Fully functional schematic editor with complete KiCad export
 
-**Remaining KiCad Export Issues**:
-- [ ] Component rotation/orientation preservation
-- [ ] Wire export implementation
-- [ ] Net label support
+**Recent Fixes Implemented**:
+- [x] Component rotation/orientation preservation (with 90° frontend correction)
+- [x] Wire export via post-processing (KiCad format)
+- [x] Net label support with tool and export
+- [x] Delete button for schematics with confirmation
 - [ ] Junction testing and validation
 
 ### Phase 5: PCB Layout Editor [NEXT PHASE]

@@ -70,7 +70,7 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
 
   // Reset drawing mode when no schematic is active
   useEffect(() => {
-    const drawingModes = [CanvasMode.WIRE, CanvasMode.COMPONENT, CanvasMode.TEXT, CanvasMode.MEASURE];
+    const drawingModes = [CanvasMode.WIRE, CanvasMode.COMPONENT, CanvasMode.TEXT, CanvasMode.MEASURE, CanvasMode.NET_LABEL];
     if (!currentSchematic && drawingModes.includes(mode)) {
       setMode(CanvasMode.SELECT);
     }

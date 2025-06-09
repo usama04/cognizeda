@@ -12,7 +12,8 @@ import {
   Layers,
   Plus,
   ToggleLeft,
-  ToggleRight
+  ToggleRight,
+  Tag
 } from 'lucide-react';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { CanvasMode, GridUnits } from '../../types/canvas';
@@ -65,6 +66,14 @@ const tools: ToolConfig[] = [
     hotkey: 'T',
   },
   {
+    id: 'net_label',
+    name: 'Net Label',
+    icon: 'Tag',
+    mode: CanvasMode.NET_LABEL,
+    cursor: 'text',
+    hotkey: 'L',
+  },
+  {
     id: 'measure',
     name: 'Measure',
     icon: 'Ruler',
@@ -81,6 +90,7 @@ const iconComponents = {
   Cpu,
   Type,
   Ruler,
+  Tag,
 };
 
 export const Toolbar: React.FC<ToolbarProps> = ({ onOpenComponentLibrary, hasActiveSchematic = false }) => {
@@ -113,7 +123,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({ onOpenComponentLibrary, hasAct
         {tools.map((tool) => {
           const IconComponent = iconComponents[tool.icon as keyof typeof iconComponents];
           // Disable drawing tools when no schematic is active
-          const isDrawingTool = ['wire', 'component', 'text', 'measure'].includes(tool.id);
+          const isDrawingTool = ['wire', 'component', 'text', 'measure', 'net_label'].includes(tool.id);
           const isDisabled = isDrawingTool && !hasActiveSchematic;
           
           return (

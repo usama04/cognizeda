@@ -354,6 +354,12 @@ class KiCadService:
                 logger.info(f"Found {len(texts)} text labels")
                 for text in texts:
                     self._add_text_to_schematic(schematic, text)
+                
+                # Process net labels
+                net_labels = [obj for obj in canvas_data["objects"] if obj.get("type") == "net_label"]
+                logger.info(f"Found {len(net_labels)} net labels")
+                for label in net_labels:
+                    self._add_net_label_to_schematic(schematic, label)
             
             # Write to temporary file
             with tempfile.NamedTemporaryFile(mode='w', suffix='.kicad_sch', delete=False) as tmp:
@@ -380,6 +386,67 @@ class KiCadService:
                         file_content = file_content.replace(old_pattern, new_pattern, 1)
                         logger.info(f"Fixed symbol ID: '{symbol_name}' -> '{lib_id}'")
             
+            # Fix missing angle in symbol positions
+            # KiCad expects (at x y angle) but kiutils outputs (at x y)
+            # Add angle based on component rotation data
+            
+            # Build a map of component positions to rotations
+            rotation_map = {}
+            if "objects" in canvas_data:
+                for obj in canvas_data["objects"]:
+                    if obj.get("type") == "component":
+                        x = float(obj.get("x", 0)) * 0.254  # Convert to mm
+                        y = float(obj.get("y", 0)) * 0.254
+                        rotation = float(obj.get("rotation", 0))
+                        # Apply same 90-degree correction as during component creation
+                        rotation_corrected = (rotation + 90) % 360
+                        # Store with reference as additional key
+                        ref = obj.get("reference", "")
+                        # Round to avoid floating point issues
+                        key = (round(x, 2), round(y, 2))
+                        rotation_map[key] = rotation_corrected
+                        logger.info(f"Rotation map: {ref} at {key} -> {rotation}° -> {rotation_corrected}° (corrected)")
+            
+            # Process the file line by line
+            lines = file_content.split('\n')
+            for i, line in enumerate(lines):
+                # Look for symbol lines with (at x y) pattern
+                if '(symbol' in line and '(at ' in line:
+                    # Extract current position
+                    at_match = re.search(r'\(at\s+([\d.-]+)\s+([\d.-]+)\)', line)
+                    if at_match:
+                        x_str, y_str = at_match.groups()
+                        x, y = float(x_str), float(y_str)
+                        
+                        # Check if this already has an angle (3 numbers)
+                        at_with_angle = re.search(r'\(at\s+[\d.-]+\s+[\d.-]+\s+[\d.-]+', line)
+                        if not at_with_angle:
+                            # Look up rotation
+                            key = (round(x, 2), round(y, 2))
+                            rotation = rotation_map.get(key, 0)
+                            
+                            # Replace (at x y) with (at x y angle)
+                            old_at = f'(at {x_str} {y_str})'
+                            new_at = f'(at {x_str} {y_str} {rotation})'
+                            lines[i] = line.replace(old_at, new_at)
+                            logger.info(f"Added rotation {rotation} to symbol at ({x_str}, {y_str})")
+            
+            file_content = '\n'.join(lines)
+            
+            # Add wire data if present
+            if hasattr(schematic, '_wire_data') and schematic._wire_data:
+                # Find where to insert wires (after symbols, before sheet_instances)
+                wire_lines = []
+                for wire in schematic._wire_data:
+                    start = wire['startPosition']
+                    end = wire['endPosition']
+                    wire_lines.append(f'  (wire (pts (xy {start["X"]} {start["Y"]}) (xy {end["X"]} {end["Y"]})))')
+                
+                # Insert wires before sheet_instances
+                if '(sheet_instances' in file_content:
+                    parts = file_content.split('(sheet_instances')
+                    file_content = parts[0] + '\n'.join(wire_lines) + '\n\n  (sheet_instances' + parts[1]
+                    logger.info(f"Inserted {len(wire_lines)} wire segments")
             # Write fixed content back
             with open(tmp_path, 'w', encoding='utf-8') as f:
                 f.write(file_content)
@@ -441,14 +508,31 @@ class KiCadService:
                 else:
                     symbol.libId = "Device:R"  # Default to resistor
             
-            # Set position - convert from pixels to mm (KiCad uses mm)
-            # Typical conversion: 1 pixel = 0.254 mm (100 DPI)
+            # Set position with rotation
+            # KiCad expects (at x y angle) format, angle is required
             pixel_to_mm = 0.254
-            symbol.position = Position(
-                X=float(component.get("x", 0)) * pixel_to_mm,
-                Y=float(component.get("y", 0)) * pixel_to_mm,
-                angle=float(component.get("rotation", 0))
-            )
+            x_pos = float(component.get("x", 0)) * pixel_to_mm
+            y_pos = float(component.get("y", 0)) * pixel_to_mm
+            rotation = float(component.get("rotation", 0))
+            
+            # Apply 90-degree correction for orientation difference between canvas and KiCad
+            rotation_corrected = (rotation + 90) % 360
+            
+            # Create position with all three values
+            symbol.position = Position(X=x_pos, Y=y_pos)
+            
+            # IMPORTANT: Set the angle/orientation on the symbol itself, not the position
+            # This is what KiCad expects for symbol orientation
+            if hasattr(symbol, 'angle'):
+                symbol.angle = rotation_corrected
+            elif hasattr(symbol, 'orientation'):
+                symbol.orientation = rotation_corrected
+            else:
+                # Try to force the angle into the position string representation
+                # This is a workaround if kiutils doesn't properly support angles
+                logger.warning(f"Symbol class doesn't have angle/orientation attribute")
+            
+            logger.info(f"Component {component.get('reference', 'unknown')} at ({x_pos:.2f}, {y_pos:.2f}) rotation: {rotation}° -> {rotation_corrected}° (corrected)")
             
             # Set basic flags
             symbol.unit = 1
@@ -593,11 +677,83 @@ class KiCadService:
         """
         Add a wire from canvas to KiCad schematic
         """
-        # Skip wires for now - they're causing file format issues
-        points = wire.get("points", [])
-        if len(points) >= 2:
-            logger.info(f"Skipping wire with {len(points)} points - wire support needs fixing")
-        return
+        try:
+            # Wires in KiCad schematic format need to be added as raw data
+            # since kiutils doesn't have a proper Wire class
+            points = wire.get("points", [])
+            if len(points) < 2:
+                logger.warning(f"Wire has less than 2 points, skipping")
+                return
+            
+            # Convert pixel to mm
+            pixel_to_mm = 0.254
+            
+            # Initialize wires list if needed
+            if not hasattr(schematic, 'wires'):
+                schematic.wires = []
+            
+            # Get component pin positions for snapping
+            pin_positions = []
+            if hasattr(schematic, 'schematicSymbols'):
+                for symbol in schematic.schematicSymbols:
+                    if hasattr(symbol, 'position'):
+                        # Standard resistor pins are at ±3.81mm from center
+                        x = symbol.position.X
+                        y = symbol.position.Y
+                        angle = getattr(symbol.position, 'angle', 0)
+                        
+                        # Calculate pin positions based on rotation
+                        # Default resistor has pins at top/bottom (0, ±3.81)
+                        if angle % 180 == 0:  # Vertical orientation
+                            pin_positions.append((x, y - 3.81))  # Pin 1
+                            pin_positions.append((x, y + 3.81))  # Pin 2
+                        else:  # Horizontal orientation
+                            pin_positions.append((x - 3.81, y))  # Pin 1
+                            pin_positions.append((x + 3.81, y))  # Pin 2
+            
+            # Helper function to snap point to nearest pin
+            def snap_to_pin(x, y, threshold=1.0):
+                for px, py in pin_positions:
+                    dist = ((x - px)**2 + (y - py)**2)**0.5
+                    if dist < threshold:
+                        return px, py
+                return x, y
+            
+            # Create wire segments for each pair of points
+            # Store as simple objects that will be serialized correctly
+            for i in range(len(points) - 1):
+                start_x = float(points[i]['x']) * pixel_to_mm
+                start_y = float(points[i]['y']) * pixel_to_mm
+                end_x = float(points[i + 1]['x']) * pixel_to_mm
+                end_y = float(points[i + 1]['y']) * pixel_to_mm
+                
+                # Snap endpoints to pins if close
+                if i == 0:  # First point
+                    start_x, start_y = snap_to_pin(start_x, start_y)
+                if i == len(points) - 2:  # Last point
+                    end_x, end_y = snap_to_pin(end_x, end_y)
+                
+                wire_data = {
+                    'startPosition': {
+                        'X': start_x,
+                        'Y': start_y
+                    },
+                    'endPosition': {
+                        'X': end_x,
+                        'Y': end_y
+                    }
+                }
+                # Add to temporary wire list for post-processing
+                if not hasattr(schematic, '_wire_data'):
+                    schematic._wire_data = []
+                schematic._wire_data.append(wire_data)
+            
+            logger.info(f"Added wire with {len(points)} points as {len(points)-1} segments")
+            
+        except Exception as e:
+            logger.error(f"Error adding wire to schematic: {e}")
+            import traceback
+            logger.error(f"Wire traceback: {traceback.format_exc()}")
     
     def _add_junction_to_schematic(self, schematic: KiSchematic, junction: Dict[str, Any]):
         """
@@ -642,6 +798,43 @@ class KiCadService:
         
         # TODO: Implement text support when we understand the correct kiutils API
         # The text data is preserved in cached_data for future use
+    
+    def _add_net_label_to_schematic(self, schematic: KiSchematic, label: Dict[str, Any]):
+        """
+        Add a net label from canvas to KiCad schematic
+        """
+        try:
+            from kiutils.items.schitems import Label
+            from kiutils.items.common import Position
+            import uuid
+            
+            # Convert pixel to mm
+            pixel_to_mm = 0.254
+            
+            net_label = Label()
+            net_label.uuid = str(uuid.uuid4())
+            
+            # Set text and position
+            net_label.text = label.get('text', 'NET_LABEL')
+            net_label.position = Position(
+                X=float(label.get('x', 0)) * pixel_to_mm,
+                Y=float(label.get('y', 0)) * pixel_to_mm
+            )
+            net_label.position.angle = float(label.get('rotation', 0))
+            
+            # Initialize labels list if not present
+            if not hasattr(schematic, 'labels'):
+                schematic.labels = []
+            
+            # Add label to schematic
+            schematic.labels.append(net_label)
+            
+            logger.info(f"Added net label '{label.get('text', '')}' at ({label.get('x', 0)}, {label.get('y', 0)})")
+            
+        except Exception as e:
+            logger.error(f"Error adding net label to schematic: {e}")
+            import traceback
+            logger.error(f"Net label traceback: {traceback.format_exc()}")
     
     # PCB Operations
     async def parse_pcb(self, file_content: bytes) -> Dict[str, Any]:

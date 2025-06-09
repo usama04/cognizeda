@@ -258,10 +258,11 @@ The schematic editor is fully functional with:
 - Symbol IDs in lib_symbols section properly match component references
 - Post-processing step ensures KiCad compatibility
 
-**Known Issues - KiCad Export:**
-- ❌ Component orientation not preserved (always exports at 0°)
-- ❌ Wire export not implemented (skipped due to format issues)
-- ❌ No net label support
+**KiCad Export Status:**
+- ✅ Component orientation preserved (with 90° offset correction applied in frontend)
+- ✅ Wire export implemented via post-processing
+- ✅ Net label support implemented
+- ✅ Delete button for schematics in project panel
 - ❌ Junction export implemented but untested
 
 **Ready for Phase 5: PCB Layout Editor**
@@ -285,6 +286,37 @@ The schematic editor is fully functional with:
 - Added `_ensure_lib_symbol()` to embed symbol definitions from database
 - Implemented regex-based post-processing to fix symbol IDs after generation
 - File size increased from ~1.3KB to ~2.6KB with proper symbol definitions
+
+## Recent Fixes (December 2024)
+
+### 1. Component Orientation Export
+**Issue**: Component rotations not preserved in KiCad export
+**Solution**: 
+- Added 90-degree correction to account for coordinate system differences
+- Post-processing adds rotation angle to symbol position format `(at x y angle)`
+- Rotation map tracks corrected angles for all components
+
+### 2. Wire Export Implementation
+**Issue**: Wires were skipped due to kiutils library limitations
+**Solution**:
+- Implemented custom wire serialization in KiCad format: `(wire (pts (xy x1 y1) (xy x2 y2)))`
+- Multi-segment wires properly converted to point pairs
+- Wires inserted via post-processing before sheet_instances
+
+### 3. Delete Button for Schematics
+**Issue**: No way to delete schematics from project navigation
+**Solution**:
+- Added Trash2 icon button that appears on hover
+- Confirmation dialog prevents accidental deletion
+- Automatic refresh of project file list after deletion
+
+### 4. Net Label Support
+**Issue**: No support for net labels in schematic editor
+**Solution**:
+- Added NET_LABEL mode to canvas with Tag icon in toolbar
+- Created NetLabelTool for interactive placement
+- Backend exports net labels as KiCad Label objects
+- Keyboard shortcut (L) for quick access
 
 ## Next Development Priorities
 
