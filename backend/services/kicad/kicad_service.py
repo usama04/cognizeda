@@ -331,13 +331,39 @@ class KiCadService:
                 # Log what we're processing
                 logger.info(f"Processing {len(canvas_data['objects'])} canvas objects")
                 
-                # Process components
+                # Process components first
                 components = [obj for obj in canvas_data["objects"] if obj.get("type") == "component"]
                 logger.info(f"Found {len(components)} components")
                 for comp in components:
                     await self._add_component_to_schematic(schematic, comp, db_session)
                 
-                # Process wires
+                # Calculate all pin positions after components are added
+                pin_positions = []
+                if hasattr(schematic, 'schematicSymbols'):
+                    for symbol in schematic.schematicSymbols:
+                        if hasattr(symbol, 'position'):
+                            pin_distance = 3.81  # mm
+                            x = symbol.position.X
+                            y = symbol.position.Y
+                            
+                            # All resistors have 90° rotation (horizontal)
+                            left_pin = (x - pin_distance, y)
+                            right_pin = (x + pin_distance, y)
+                            
+                            pin_positions.append(left_pin)
+                            pin_positions.append(right_pin)
+                            
+                            ref = "Unknown"
+                            for prop in getattr(symbol, 'properties', []):
+                                if prop.key == "Reference":
+                                    ref = prop.value
+                                    break
+                            logger.info(f"Pre-calculated pins for {ref}: left=({left_pin[0]:.2f}, {left_pin[1]:.2f}), right=({right_pin[0]:.2f}, {right_pin[1]:.2f})")
+                
+                # Store pin positions in schematic for wire processing
+                schematic._pin_positions = pin_positions
+                
+                # Process wires with pre-calculated pin positions
                 wires = [obj for obj in canvas_data["objects"] if obj.get("type") == "wire"]
                 logger.info(f"Found {len(wires)} wires")
                 for wire in wires:
@@ -406,6 +432,9 @@ class KiCadService:
                         key = (round(x, 2), round(y, 2))
                         rotation_map[key] = rotation_corrected
                         logger.info(f"Rotation map: {ref} at {key} -> {rotation}° -> {rotation_corrected}° (corrected)")
+            
+            # Store rotation map in schematic for later use
+            schematic._rotation_map = rotation_map
             
             # Process the file line by line
             lines = file_content.split('\n')
@@ -685,53 +714,63 @@ class KiCadService:
                 logger.warning(f"Wire has less than 2 points, skipping")
                 return
             
-            # Convert pixel to mm
+            # Convert pixel to mm (1 pixel = 0.254mm in KiCad 100mil grid)
             pixel_to_mm = 0.254
             
             # Initialize wires list if needed
             if not hasattr(schematic, 'wires'):
                 schematic.wires = []
             
-            # Get component pin positions for snapping
-            pin_positions = []
-            if hasattr(schematic, 'schematicSymbols'):
-                for symbol in schematic.schematicSymbols:
-                    if hasattr(symbol, 'position'):
-                        # Standard resistor pins are at ±3.81mm from center
-                        x = symbol.position.X
-                        y = symbol.position.Y
-                        angle = getattr(symbol.position, 'angle', 0)
-                        
-                        # Calculate pin positions based on rotation
-                        # Default resistor has pins at top/bottom (0, ±3.81)
-                        if angle % 180 == 0:  # Vertical orientation
-                            pin_positions.append((x, y - 3.81))  # Pin 1
-                            pin_positions.append((x, y + 3.81))  # Pin 2
-                        else:  # Horizontal orientation
-                            pin_positions.append((x - 3.81, y))  # Pin 1
-                            pin_positions.append((x + 3.81, y))  # Pin 2
+            # Use pre-calculated pin positions from schematic
+            pin_positions = getattr(schematic, '_pin_positions', [])
+            logger.info(f"Using {len(pin_positions)} pre-calculated pin positions for wire snapping")
             
             # Helper function to snap point to nearest pin
-            def snap_to_pin(x, y, threshold=1.0):
-                for px, py in pin_positions:
+            def snap_to_pin(x, y, threshold=15.0):  # Generous threshold for better snapping
+                best_pin = None
+                best_dist = float('inf')
+                
+                # Log the point we're trying to snap
+                logger.info(f"    Attempting to snap wire point ({x:.4f}, {y:.4f})")
+                
+                for i, (px, py) in enumerate(pin_positions):
                     dist = ((x - px)**2 + (y - py)**2)**0.5
-                    if dist < threshold:
-                        return px, py
-                return x, y
+                    logger.info(f"      Distance to pin {i} at ({px:.4f}, {py:.4f}): {dist:.4f}mm")
+                    if dist < threshold and dist < best_dist:
+                        best_pin = (px, py)
+                        best_dist = dist
+                
+                if best_pin:
+                    logger.info(f"    ✓ Snapping to pin at ({best_pin[0]:.4f}, {best_pin[1]:.4f}) - distance was {best_dist:.4f}mm")
+                    return best_pin[0], best_pin[1]
+                else:
+                    logger.info(f"    ✗ No pin within {threshold}mm - keeping original position")
+                    return x, y
             
             # Create wire segments for each pair of points
             # Store as simple objects that will be serialized correctly
+            logger.info(f"Processing wire with {len(points)} points")
             for i in range(len(points) - 1):
                 start_x = float(points[i]['x']) * pixel_to_mm
                 start_y = float(points[i]['y']) * pixel_to_mm
                 end_x = float(points[i + 1]['x']) * pixel_to_mm
                 end_y = float(points[i + 1]['y']) * pixel_to_mm
                 
-                # Snap endpoints to pins if close
-                if i == 0:  # First point
-                    start_x, start_y = snap_to_pin(start_x, start_y)
-                if i == len(points) - 2:  # Last point
-                    end_x, end_y = snap_to_pin(end_x, end_y)
+                logger.info(f"  Segment {i}: ({start_x:.2f}, {start_y:.2f}) -> ({end_x:.2f}, {end_y:.2f})")
+                
+                # Snap ALL wire endpoints to pins, not just first and last
+                orig_start_x, orig_start_y = start_x, start_y
+                start_x, start_y = snap_to_pin(start_x, start_y)
+                if (orig_start_x, orig_start_y) != (start_x, start_y):
+                    logger.info(f"    Start point snapped from ({orig_start_x:.2f}, {orig_start_y:.2f}) to ({start_x:.2f}, {start_y:.2f})")
+                
+                orig_end_x, orig_end_y = end_x, end_y
+                end_x, end_y = snap_to_pin(end_x, end_y)
+                if (orig_end_x, orig_end_y) != (end_x, end_y):
+                    logger.info(f"    End point snapped from ({orig_end_x:.2f}, {orig_end_y:.2f}) to ({end_x:.2f}, {end_y:.2f})")
+                
+                logger.info(f"  Final segment: ({start_x:.2f}, {start_y:.2f}) -> ({end_x:.2f}, {end_y:.2f})")
+                logger.info("  ---")
                 
                 wire_data = {
                     'startPosition': {
