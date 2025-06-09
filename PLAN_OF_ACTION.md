@@ -122,9 +122,6 @@ Building a web-based EDA tool similar to EasyEDA using:
 
 ### Phase 7: Advanced Features [FUTURE]
 - [ ] Enhanced KiCad Export
-  - [ ] Component rotation/orientation preservation in export
-  - [ ] Full wire export with multi-segment support
-  - [ ] Net label export and management
   - [ ] Junction validation and testing
   - [ ] Text/annotation export
   - [ ] Hierarchical sheet support

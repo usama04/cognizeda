@@ -321,9 +321,6 @@ The schematic editor is fully functional with:
 ## Next Development Priorities
 
 1. **KiCad Export Improvements**:
-   - Fix component rotation preservation (currently all export at 0°)
-   - Implement wire export (currently skipped)
-   - Add net label support
    - Test and validate junction export
 
 2. **Phase 5: PCB Layout Editor** - Implement PCB design capabilities
