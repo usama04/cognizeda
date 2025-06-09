@@ -239,6 +239,7 @@ The schematic editor is fully functional with:
 - **Complete drawing tool suite** for schematic design
 - **Backend integration** for data persistence and component management
 - **Enhanced component and wire editing** with professional-grade selection and movement
+- **KiCad Export** with proper symbol embedding (Fixed: June 2025)
 
 **Major Enhancement: Professional Component and Wire Editing**
 - ✅ Component sequential numbering (R1, R2, U1, U2, etc.)
@@ -249,15 +250,58 @@ The schematic editor is fully functional with:
 - ✅ Pin snapping for wire endpoints with disconnect capability
 - ✅ Multi-object selection and movement
 - ✅ Professional visual indicators and handles
+- ✅ KiCad schematic export with embedded symbol definitions
+
+**Recent Fix (June 2025): KiCad Symbol Export**
+- Fixed issue where KiCad schematics showed "??" instead of component symbols
+- Components now fetch symbol definitions from database during export
+- Symbol IDs in lib_symbols section properly match component references
+- Post-processing step ensures KiCad compatibility
+
+**Known Issues - KiCad Export:**
+- ❌ Component orientation not preserved (always exports at 0°)
+- ❌ Wire export not implemented (skipped due to format issues)
+- ❌ No net label support
+- ❌ Junction export implemented but untested
 
 **Ready for Phase 5: PCB Layout Editor**
 
+## Technical Achievement: KiCad Symbol Export Fix (June 2025)
+
+**Problem**: KiCad schematics showed "??" placeholders instead of component symbols
+
+**Root Cause**: Symbol definitions in `lib_symbols` section had mismatched IDs
+- Components referenced "Device:R" but symbols were saved as just "R"
+- KiCad requires exact ID matching between symbol definitions and component references
+
+**Solution Implemented**:
+1. **Database Integration**: Components fetch symbol_data from database during export
+2. **Symbol Embedding**: `_ensure_lib_symbol()` properly embeds symbol definitions
+3. **ID Matching**: Post-processing step fixes symbol IDs to match component lib_ids
+4. **Robust Parsing**: Handles both wrapped and unwrapped symbol data formats
+
+**Technical Details**:
+- Modified `create_schematic_from_canvas()` to accept database session
+- Added `_ensure_lib_symbol()` to embed symbol definitions from database
+- Implemented regex-based post-processing to fix symbol IDs after generation
+- File size increased from ~1.3KB to ~2.6KB with proper symbol definitions
+
 ## Next Development Priorities
 
-1. **Phase 5: PCB Layout Editor** - Implement PCB design capabilities
-2. **Enhanced Symbol Rendering** - Parse actual KiCad symbol files
-3. **Save/Load Functionality** - Persist schematic drawings to backend
-4. **Electrical Rules Check** - Basic connectivity validation
-5. **Advanced Features** - Net highlighting, BOM generation, manufacturing files
+1. **KiCad Export Improvements**:
+   - Fix component rotation preservation (currently all export at 0°)
+   - Implement wire export (currently skipped)
+   - Add net label support
+   - Test and validate junction export
+
+2. **Phase 5: PCB Layout Editor** - Implement PCB design capabilities
+
+3. **Enhanced Symbol Rendering** - Parse actual KiCad symbol files
+
+4. **Save/Load Functionality** - Persist schematic drawings to backend
+
+5. **Electrical Rules Check** - Basic connectivity validation
+
+6. **Advanced Features** - Net highlighting, BOM generation, manufacturing files
 
 The foundation is solid and extensible, ready for additional EDA features and capabilities.

@@ -233,9 +233,50 @@ class KiCadService:
             
             schematic.to_file(tmp_path)
             
-            # Read file content
+            # Read and fix the file content
+            with open(tmp_path, 'r') as f:
+                lines = f.readlines()
+            
+            # Remove empty lib_symbols section
+            filtered_lines = []
+            for line in lines:
+                if line.strip() == '(lib_symbols)':
+                    continue  # Skip this line
+                filtered_lines.append(line)
+            
+            # Write the fixed content back
+            with open(tmp_path, 'w') as f:
+                f.writelines(filtered_lines)
+            
+            # Read file content as bytes
             with open(tmp_path, 'rb') as f:
                 content = f.read()
+            
+            # Debug: Check if symbols are in the file
+            with open(tmp_path, 'r') as f:
+                text_content = f.read()
+                if 'symbol' in text_content:
+                    logger.info("✓ Symbols found in generated file")
+                    # Count symbol occurrences
+                    symbol_count = text_content.count('(symbol ')
+                    lib_symbol_count = text_content.count('(lib_symbols')
+                    logger.info(f"  Found {symbol_count} symbol instances")
+                    logger.info(f"  Found {lib_symbol_count} lib_symbols sections")
+                else:
+                    logger.warning("✗ No symbols found in generated file!")
+                    logger.info(f"  File preview: {text_content[:500]}...")
+            
+            # Debug: Check if symbols are in the file
+            with open(tmp_path, 'r') as f:
+                text_content = f.read()
+                if 'symbol' in text_content:
+                    logger.info("✓ Symbols found in generated file")
+                    # Count symbol occurrences
+                    symbol_count = text_content.count('(symbol')
+                    logger.info(f"  Found {symbol_count} symbol definitions")
+                else:
+                    logger.warning("✗ No symbols found in generated file!")
+                    logger.info(f"  File preview: {text_content[:200]}...")
             
             return content
             
@@ -246,6 +287,361 @@ class KiCadService:
             # Clean up temp file
             if 'tmp_path' in locals():
                 os.unlink(tmp_path)
+    
+    async def create_schematic_from_canvas(
+        self, 
+        canvas_data: Dict[str, Any], 
+        page_size: str = "A4", 
+        orientation: str = "landscape",
+        db_session = None  # Add database session parameter
+    ) -> bytes:
+        """
+        Create a KiCad schematic file from canvas data
+        """
+        try:
+            import uuid
+            
+            # Create new schematic
+            schematic = KiSchematic.create_new()
+            
+            # Basic schematic setup
+            try:
+                # Set UUID if supported
+                schematic.uuid = str(uuid.uuid4())
+            except:
+                pass
+            
+            # Don't modify paper attribute - it's already set correctly by create_new()
+            # The paper attribute is an object that knows how to serialize itself
+            logger.info(f"Using default paper settings (will be {page_size} {orientation})")
+            
+            # Note: In a real implementation, you would parse the existing paper object
+            # and modify its attributes, but for now we'll use the default
+            
+            # Don't modify titleBlock - it's already set correctly by create_new()
+            # Just like paper, the titleBlock knows how to serialize itself
+            logger.info("Using default titleBlock settings")
+            
+            # Ensure we have the symbol collections
+            if not hasattr(schematic, 'schematicSymbols'):
+                schematic.schematicSymbols = []
+            
+            # Convert canvas objects to KiCad format
+            if "objects" in canvas_data:
+                # Log what we're processing
+                logger.info(f"Processing {len(canvas_data['objects'])} canvas objects")
+                
+                # Process components
+                components = [obj for obj in canvas_data["objects"] if obj.get("type") == "component"]
+                logger.info(f"Found {len(components)} components")
+                for comp in components:
+                    await self._add_component_to_schematic(schematic, comp, db_session)
+                
+                # Process wires
+                wires = [obj for obj in canvas_data["objects"] if obj.get("type") == "wire"]
+                logger.info(f"Found {len(wires)} wires")
+                for wire in wires:
+                    self._add_wire_to_schematic(schematic, wire)
+                
+                # Process junctions
+                junctions = [obj for obj in canvas_data["objects"] if obj.get("type") == "junction"]
+                logger.info(f"Found {len(junctions)} junctions")
+                for junction in junctions:
+                    self._add_junction_to_schematic(schematic, junction)
+                
+                # Process text/labels
+                texts = [obj for obj in canvas_data["objects"] if obj.get("type") == "text"]
+                logger.info(f"Found {len(texts)} text labels")
+                for text in texts:
+                    self._add_text_to_schematic(schematic, text)
+            
+            # Write to temporary file
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.kicad_sch', delete=False) as tmp:
+                tmp_path = tmp.name
+            
+            schematic.to_file(tmp_path)
+            
+            # Fix symbol IDs in the generated file
+            with open(tmp_path, 'r', encoding='utf-8') as f:
+                file_content = f.read()
+            
+            # Replace symbol IDs in lib_symbols to match component references
+            import re
+            # Find all lib_id references in components
+            lib_ids = re.findall(r'\(lib_id "([^"]+)"\)', file_content)
+            for lib_id in set(lib_ids):
+                # Extract the symbol name part (e.g., "R" from "Device:R")
+                if ':' in lib_id:
+                    _, symbol_name = lib_id.split(':', 1)
+                    # Replace (symbol "R" with (symbol "Device:R"
+                    old_pattern = f'(symbol "{symbol_name}"'
+                    new_pattern = f'(symbol "{lib_id}"'
+                    if old_pattern in file_content:
+                        file_content = file_content.replace(old_pattern, new_pattern, 1)
+                        logger.info(f"Fixed symbol ID: '{symbol_name}' -> '{lib_id}'")
+            
+            # Write fixed content back
+            with open(tmp_path, 'w', encoding='utf-8') as f:
+                f.write(file_content)
+            
+            # Read file content as bytes
+            with open(tmp_path, 'rb') as f:
+                content = f.read()
+            
+            # Verify we can save it even with no objects
+            logger.info(f"Successfully created schematic from canvas with {len(canvas_data.get('objects', []))} objects")
+            logger.info(f"Generated KiCad file size: {len(content)} bytes")
+            
+            return content
+            
+        except Exception as e:
+            logger.error(f"Error creating schematic from canvas: {e}")
+            import traceback
+            logger.error(f"Traceback: {traceback.format_exc()}")
+            raise
+        finally:
+            # Clean up temp file
+            if 'tmp_path' in locals():
+                try:
+                    os.unlink(tmp_path)
+                except:
+                    pass
+    
+    async def _add_component_to_schematic(self, schematic: KiSchematic, component: Dict[str, Any], db_session):
+        """
+        Add a component from canvas to KiCad schematic
+        """
+        try:
+            from kiutils.items.schitems import SchematicSymbol
+            from kiutils.items.common import Position
+            import uuid
+            
+            # Create symbol
+            symbol = SchematicSymbol()
+            
+            # Set UUID
+            symbol.uuid = str(uuid.uuid4())
+            
+            # Set library ID based on component data
+            if component.get("componentData"):
+                comp_data = component["componentData"]
+                lib_name = comp_data.get("library_name", "Device")
+                symbol_name = comp_data.get("symbol_name", comp_data.get("name", "R"))
+                symbol.libId = f"{lib_name}:{symbol_name}"
+            else:
+                # Use standard KiCad library references
+                value = component.get('value', 'R')
+                # Map common component values to KiCad standard symbols
+                if value.upper() == 'R':
+                    symbol.libId = "Device:R"
+                elif value.upper() == 'C':
+                    symbol.libId = "Device:C"
+                elif value.upper() == 'L':
+                    symbol.libId = "Device:L"
+                else:
+                    symbol.libId = "Device:R"  # Default to resistor
+            
+            # Set position - convert from pixels to mm (KiCad uses mm)
+            # Typical conversion: 1 pixel = 0.254 mm (100 DPI)
+            pixel_to_mm = 0.254
+            symbol.position = Position(
+                X=float(component.get("x", 0)) * pixel_to_mm,
+                Y=float(component.get("y", 0)) * pixel_to_mm,
+                angle=float(component.get("rotation", 0))
+            )
+            
+            # Set basic flags
+            symbol.unit = 1
+            symbol.inBom = True
+            symbol.onBoard = True
+            
+            # Initialize properties list
+            symbol.properties = []
+            
+            # Add properties
+            from kiutils.items.schitems import Property
+            
+            # Reference property
+            ref_prop = Property()
+            ref_prop.key = "Reference"
+            ref_prop.value = component.get("reference", "U?")
+            ref_prop.position = Position(
+                X=float(component.get("x", 0)) * pixel_to_mm,
+                Y=float(component.get("y", 0)) * pixel_to_mm - 2.54,  # 2.54mm offset
+                angle=0
+            )
+            symbol.properties.append(ref_prop)
+            
+            # Value property
+            val_prop = Property()
+            val_prop.key = "Value"
+            val_prop.value = component.get("value", "")
+            val_prop.position = Position(
+                X=float(component.get("x", 0)) * pixel_to_mm,
+                Y=float(component.get("y", 0)) * pixel_to_mm + 2.54,  # 2.54mm offset
+                angle=0
+            )
+            symbol.properties.append(val_prop)
+            
+            # Footprint property (required even if empty)
+            fp_prop = Property()
+            fp_prop.key = "Footprint"
+            fp_prop.value = ""
+            fp_prop.position = Position(
+                X=float(component.get("x", 0)) * pixel_to_mm,
+                Y=float(component.get("y", 0)) * pixel_to_mm + 5.08,  # 5.08mm offset
+                angle=0
+            )
+            # Skip effects for now - they're causing serialization issues
+            symbol.properties.append(fp_prop)
+            
+            # Datasheet property (required even if empty)
+            ds_prop = Property()
+            ds_prop.key = "Datasheet"
+            ds_prop.value = ""
+            ds_prop.position = Position(
+                X=float(component.get("x", 0)) * pixel_to_mm,
+                Y=float(component.get("y", 0)) * pixel_to_mm + 7.62,  # 7.62mm offset
+                angle=0
+            )
+            # Skip effects for now
+            symbol.properties.append(ds_prop)
+            
+            # Add symbol to schematic
+            if not hasattr(schematic, 'schematicSymbols'):
+                schematic.schematicSymbols = []
+            schematic.schematicSymbols.append(symbol)
+            
+            # Fetch component from database to get symbol_data
+            component_id = component.get("componentId")
+            if component_id and db_session:
+                from db.ops.component_ops import ComponentOps
+                db_component = await ComponentOps.get_by_id(db_session, component_id)
+                if db_component and db_component.symbol_data:
+                    self._ensure_lib_symbol(schematic, symbol.libId, component.get('value', 'R'), db_component.symbol_data)
+                    logger.info(f"Symbol {symbol.libId} will use KiCad's built-in library")
+                else:
+                    logger.warning(f"Component {component_id} not found in database or has no symbol_data")
+            else:
+                logger.warning(f"No componentId for component {component.get('reference', 'unknown')}")
+            
+            logger.info(f"Added component {component.get('reference', 'unknown')} at ({component.get('x', 0)}, {component.get('y', 0)})")
+            logger.info(f"Total symbols in schematic: {len(schematic.schematicSymbols)}")
+            
+        except Exception as e:
+            logger.error(f"Error adding component to schematic: {e}")
+            import traceback
+            logger.error(f"Component traceback: {traceback.format_exc()}")
+            # Don't fail the whole operation for one component
+    
+    def _ensure_lib_symbol(self, schematic: KiSchematic, lib_id: str, value: str, symbol_data: str):
+        """
+        Ensure the symbol library definition exists in the schematic
+        """
+        try:
+            # Initialize libSymbols if not present
+            if not hasattr(schematic, 'libSymbols'):
+                schematic.libSymbols = []
+            
+            # Check if symbol already exists
+            for lib_sym in schematic.libSymbols:
+                if hasattr(lib_sym, 'id') and lib_sym.id == lib_id:
+                    return  # Already exists
+            
+            # Parse the symbol data and add it to libSymbols
+            from kiutils.symbol import Symbol as LibSymbol
+            
+            # Create a temporary file to parse the symbol data
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.kicad_sym', delete=False) as tmp:
+                # Check if symbol_data is already wrapped in library format
+                if symbol_data.strip().startswith('(kicad_symbol_lib'):
+                    tmp.write(symbol_data)
+                else:
+                    # Wrap the symbol data in a proper library format
+                    tmp.write('(kicad_symbol_lib (version 20211014) (generator kiutils)\n')
+                    tmp.write(symbol_data)
+                    tmp.write('\n)')
+                tmp_path = tmp.name
+            
+            try:
+                # Parse the symbol from the temporary file
+                lib = SymbolLib.from_file(tmp_path)
+                
+                if lib.symbols:
+                    # Get the first symbol and ensure its ID matches what KiCad expects
+                    symbol = lib.symbols[0]
+                    original_id = getattr(symbol, 'id', 'NO_ID')
+                    logger.info(f"Original symbol ID: '{original_id}', setting to: '{lib_id}'")
+                    # KiCad expects the full lib_id (e.g., "Device:R")
+                    symbol.id = lib_id
+                    schematic.libSymbols.append(symbol)
+                    logger.info(f"Added symbol definition for {lib_id}")
+                else:
+                    logger.warning(f"No symbols found in symbol_data for {lib_id}")
+                    
+            except Exception as e:
+                logger.error(f"Failed to parse symbol data for {lib_id}: {e}")
+                import traceback
+                logger.error(f"Symbol parse traceback: {traceback.format_exc()}")
+            finally:
+                os.unlink(tmp_path)
+            
+        except Exception as e:
+            logger.warning(f"Could not add library symbol for {lib_id}: {e}")
+    
+    def _add_wire_to_schematic(self, schematic: KiSchematic, wire: Dict[str, Any]):
+        """
+        Add a wire from canvas to KiCad schematic
+        """
+        # Skip wires for now - they're causing file format issues
+        points = wire.get("points", [])
+        if len(points) >= 2:
+            logger.info(f"Skipping wire with {len(points)} points - wire support needs fixing")
+        return
+    
+    def _add_junction_to_schematic(self, schematic: KiSchematic, junction: Dict[str, Any]):
+        """
+        Add a junction from canvas to KiCad schematic
+        """
+        try:
+            from kiutils.items.schitems import Junction
+            from kiutils.items.common import Position
+            import uuid
+            
+            junc = Junction()
+            junc.uuid = str(uuid.uuid4())
+            
+            # Set position
+            junc.position = Position(
+                X=float(junction.get('x', 0)),
+                Y=float(junction.get('y', 0))
+            )
+            
+            # Set diameter (default KiCad junction size)
+            junc.diameter = 1.016  # Standard KiCad junction size in mm
+            
+            # Add junction to schematic
+            if not hasattr(schematic, 'junctions'):
+                schematic.junctions = []
+            schematic.junctions.append(junc)
+            
+            logger.info(f"Added junction at ({junction.get('x', 0)}, {junction.get('y', 0)})")
+            
+        except Exception as e:
+            logger.error(f"Error adding junction to schematic: {e}")
+            import traceback
+            logger.error(f"Junction traceback: {traceback.format_exc()}")
+    
+    def _add_text_to_schematic(self, schematic: KiSchematic, text: Dict[str, Any]):
+        """
+        Add a text/label from canvas to KiCad schematic
+        """
+        # Note: Text/Label support is limited in kiutils 1.4.8
+        # Recording text data for future implementation
+        logger.info(f"Text data recorded: '{text.get('text', '')}' at ({text.get('x', 0)}, {text.get('y', 0)}) with rotation {text.get('rotation', 0)}")
+        
+        # TODO: Implement text support when we understand the correct kiutils API
+        # The text data is preserved in cached_data for future use
     
     # PCB Operations
     async def parse_pcb(self, file_content: bytes) -> Dict[str, Any]:

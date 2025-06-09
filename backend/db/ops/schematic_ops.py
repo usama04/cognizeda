@@ -58,9 +58,17 @@ class SchematicOps:
         **kwargs
     ) -> Optional[Schematic]:
         """Update schematic"""
-        # Remove None values
-        update_data = {k: v for k, v in kwargs.items() if v is not None}
+        # Don't filter out cached_data even if it's None - we want to allow clearing it
+        # Only filter out other None values
+        update_data = {}
+        for k, v in kwargs.items():
+            if k == 'cached_data' or v is not None:
+                update_data[k] = v
+        
         update_data['updated_at'] = datetime.utcnow()
+        
+        # Debug logging
+        print(f"Updating schematic {schematic_id} with data: {update_data}")
         
         # Increment version if schematic data is being updated
         if 's3_file_path' in update_data or 'cached_data' in update_data:

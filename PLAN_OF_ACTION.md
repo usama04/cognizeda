@@ -90,8 +90,18 @@ Building a web-based EDA tool similar to EasyEDA using:
   - [x] Tool switching and event handling
   - [x] Object selection and property editing
 - [x] **Grid availability control** - Grid and drawing tools only available when schematic is active
+- [x] **KiCad Export (June 2025 Fix)**
+  - [x] Proper symbol embedding from database
+  - [x] Symbol ID matching between lib_symbols and components
+  - [x] Post-processing for KiCad compatibility
 
-**Current Status**: Fully functional schematic editor with multi-file project support
+**Current Status**: Fully functional schematic editor with KiCad export (symbols working)
+
+**Remaining KiCad Export Issues**:
+- [ ] Component rotation/orientation preservation
+- [ ] Wire export implementation
+- [ ] Net label support
+- [ ] Junction testing and validation
 
 ### Phase 5: PCB Layout Editor [NEXT PHASE]
 - [ ] Footprint library modal (similar to component library)
@@ -110,6 +120,13 @@ Building a web-based EDA tool similar to EasyEDA using:
 - [ ] Project versioning and collaboration
 
 ### Phase 7: Advanced Features [FUTURE]
+- [ ] Enhanced KiCad Export
+  - [ ] Component rotation/orientation preservation in export
+  - [ ] Full wire export with multi-segment support
+  - [ ] Net label export and management
+  - [ ] Junction validation and testing
+  - [ ] Text/annotation export
+  - [ ] Hierarchical sheet support
 - [ ] Enhanced symbol rendering (actual KiCad symbol parsing)
 - [ ] Electrical Rules Check (ERC)
 - [ ] Net highlighting and management
