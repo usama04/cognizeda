@@ -10,6 +10,7 @@ import type { ComponentResponse, SchematicResponse, ProjectResponse } from '../.
 import { WireRenderer, useWireTool } from '../tools/WireTool';
 import { ComponentRenderer, useComponentTool } from '../tools/ComponentTool';
 import { useSelectionTool, SelectionIndicators } from '../tools/SelectionTool';
+import { NetLabelRenderer, useNetLabelTool } from '../tools/NetLabelTool';
 import { schematicApi } from '../../api/services';
 
 interface CanvasProps {
@@ -67,6 +68,13 @@ export const Canvas: React.FC<CanvasProps> = ({
   const selectionTool = useSelectionTool({
     isActive: mode === CanvasMode.SELECT,
   });
+  
+  const netLabelTool = useNetLabelTool({
+    isActive: mode === CanvasMode.NET_LABEL,
+    onLabelComplete: (label, position) => {
+      console.log('Net label placed:', label, 'at', position);
+    }
+  });
 
   // Handle wheel event for zooming
   const handleWheel = useCallback((e: KonvaEventObject<WheelEvent>) => {
@@ -121,6 +129,11 @@ export const Canvas: React.FC<CanvasProps> = ({
       return;
     }
     
+    if (mode === CanvasMode.NET_LABEL) {
+      netLabelTool.handleStageClick(event);
+      return;
+    }
+    
     // Handle panning
     if (mode === CanvasMode.PAN || (event.evt.button === 1) || (event.evt.button === 0 && event.evt.altKey)) {
       setIsPanning(true);
@@ -159,6 +172,10 @@ export const Canvas: React.FC<CanvasProps> = ({
     
     if (mode === CanvasMode.SELECT) {
       selectionTool.handleMouseMove(e);
+    }
+    
+    if (mode === CanvasMode.NET_LABEL) {
+      netLabelTool.handleMouseMove(e);
     }
     
     // Handle panning
@@ -212,6 +229,8 @@ export const Canvas: React.FC<CanvasProps> = ({
     } else if (mode === CanvasMode.COMPONENT) {
       container.style.cursor = 'copy';
     } else if (mode === CanvasMode.TEXT) {
+      container.style.cursor = 'text';
+    } else if (mode === CanvasMode.NET_LABEL) {
       container.style.cursor = 'text';
     } else if (mode === CanvasMode.MEASURE) {
       container.style.cursor = 'crosshair';
@@ -478,6 +497,25 @@ export const Canvas: React.FC<CanvasProps> = ({
               }
             }}
           />
+          
+          {/* Render net labels */}
+          <NetLabelRenderer
+            labels={objects}
+            onLabelSelect={(id, event) => {
+              // Handle label selection directly when in SELECT mode
+              if (mode === CanvasMode.SELECT) {
+                const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                
+                // Select the label if not already selected
+                if (!selectedObjects.includes(id)) {
+                  selectObject(id, isMultiSelect);
+                }
+                
+                // Start drag preparation
+                selectionTool.handleComponentClick(id, event);
+              }
+            }}
+          />
         </Layer>
 
         {/* Overlay layer for temporary objects like selection box and tool previews */}
@@ -487,6 +525,9 @@ export const Canvas: React.FC<CanvasProps> = ({
           
           {/* Component tool preview */}
           {componentTool.renderComponentPreview()}
+          
+          {/* Net label tool preview */}
+          {netLabelTool.renderLabelPreview()}
           
           {/* Selection indicators */}
           <SelectionIndicators 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, FileText, Cpu, ChevronDown, ChevronRight, FolderOpen } from 'lucide-react';
+import { Plus, FileText, Cpu, ChevronDown, ChevronRight, FolderOpen, Trash2 } from 'lucide-react';
 import type { ProjectResponse, SchematicResponse, PCBResponse } from '../../types/api';
 import { schematicApi, pcbApi } from '../../api/services';
 
@@ -21,6 +21,7 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
   const [schematics, setSchematics] = useState<SchematicResponse[]>([]);
   const [pcbs, setPcbs] = useState<PCBResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedSections, setExpandedSections] = useState<{ [key: string]: boolean }>({
     schematics: true,
     pcbs: true
@@ -56,6 +57,24 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
 
   const isActiveFile = (type: 'schematic' | 'pcb', id: string) => {
     return activeFile?.type === type && activeFile?.id === id;
+  };
+
+  const handleDeleteSchematic = async (schematic: SchematicResponse) => {
+    const confirmed = window.confirm(`Are you sure you want to delete "${schematic.name}"?\n\nThis action cannot be undone.`);
+    
+    if (!confirmed) return;
+    
+    setDeletingId(schematic.id);
+    try {
+      await schematicApi.delete(schematic.id);
+      // Reload project files
+      await loadProjectFiles();
+    } catch (error) {
+      console.error('Error deleting schematic:', error);
+      alert('Failed to delete schematic. Please try again.');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -96,18 +115,27 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
                     <p className="text-xs text-gray-500 py-2">No schematics yet</p>
                   ) : (
                     schematics.map((schematic) => (
-                      <button
-                        key={schematic.id}
-                        onClick={() => onOpenSchematic(schematic)}
-                        className={`flex items-center w-full px-2 py-1 text-sm rounded hover:bg-gray-100 ${
-                          isActiveFile('schematic', schematic.id) 
-                            ? 'bg-blue-50 text-blue-700 border-r-2 border-blue-500' 
-                            : 'text-gray-700'
-                        }`}
-                      >
-                        <FileText className="w-4 h-4 mr-2 text-gray-400" />
-                        <span className="truncate">{schematic.name}</span>
-                      </button>
+                      <div key={schematic.id} className="group flex items-center">
+                        <button
+                          onClick={() => onOpenSchematic(schematic)}
+                          className={`flex-1 flex items-center px-2 py-1 text-sm rounded-l hover:bg-gray-100 ${
+                            isActiveFile('schematic', schematic.id) 
+                              ? 'bg-blue-50 text-blue-700 border-r-2 border-blue-500' 
+                              : 'text-gray-700'
+                          }`}
+                        >
+                          <FileText className="w-4 h-4 mr-2 text-gray-400" />
+                          <span className="truncate">{schematic.name}</span>
+                        </button>
+                        <button
+                          onClick={() => handleDeleteSchematic(schematic)}
+                          disabled={deletingId === schematic.id}
+                          className="px-2 py-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-r opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
+                          title="Delete schematic"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     ))
                   )}
                   

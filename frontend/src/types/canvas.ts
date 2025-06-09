@@ -8,6 +8,7 @@ export enum CanvasMode {
   COMPONENT = 'component',
   TEXT = 'text',
   MEASURE = 'measure',
+  NET_LABEL = 'net_label',
 }
 
 // Point type for coordinates
