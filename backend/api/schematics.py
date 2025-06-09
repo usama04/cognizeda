@@ -28,6 +28,7 @@ class SchematicUpdate(BaseModel):
     sheet_number: Optional[int] = None
     page_size: Optional[str] = None
     orientation: Optional[str] = None
+    cached_data: Optional[dict] = None
 
 
 class SchematicResponse(BaseModel):
@@ -277,4 +278,79 @@ async def delete_schematic(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Error deleting schematic: {str(e)}"
+        )
+
+
+@router.put("/{schematic_id}/canvas", response_model=SchematicResponse)
+async def update_schematic_from_canvas(
+    schematic_id: str,
+    canvas_data: dict,
+    db: AsyncSession = Depends(get_db)
+):
+    """Update a schematic from canvas data by converting to KiCad format"""
+    print(f"\n=== CANVAS ENDPOINT HIT ===")
+    print(f"Schematic ID: {schematic_id}")
+    print(f"Canvas data keys: {list(canvas_data.keys()) if canvas_data else 'None'}")
+    print(f"Canvas data type: {type(canvas_data)}")
+    
+    try:
+        # Verify schematic exists
+        schematic = await SchematicOps.get_by_id(db, schematic_id)
+        if not schematic:
+            print(f"ERROR: Schematic {schematic_id} not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Schematic {schematic_id} not found"
+            )
+        
+        print(f"Found schematic: {schematic.name}")
+        
+        # Initialize KiCad service
+        kicad_service = KiCadService(schematic.project_id)
+        
+        # Convert canvas data to KiCad schematic format
+        print(f"Converting canvas data to KiCad format...")
+        print(f"Number of objects: {len(canvas_data.get('objects', []))}")
+        
+        kicad_content = await kicad_service.create_schematic_from_canvas(
+            canvas_data, 
+            page_size=schematic.page_size,
+            orientation=schematic.orientation,
+            db_session=db
+        )
+        
+        print(f"KiCad content generated, size: {len(kicad_content)} bytes")
+        
+        # Save to S3
+        print(f"Saving to S3...")
+        s3_key = await kicad_service.save_schematic_to_s3(schematic_id, kicad_content)
+        print(f"Saved to S3 with key: {s3_key}")
+        
+        # Update schematic record with both S3 path and cached data
+        print(f"Updating database record...")
+        updated_schematic = await SchematicOps.update(
+            db,
+            schematic_id,
+            s3_file_path=s3_key,
+            cached_data=canvas_data,
+            version=schematic.version + 1  # Increment version
+        )
+        
+        await db.commit()
+        print("SUCCESS: Schematic updated with KiCad file and cached data")
+        
+        return updated_schematic
+        
+    except HTTPException:
+        print("HTTPException occurred, re-raising")
+        raise
+    except Exception as e:
+        print(f"ERROR in canvas endpoint: {str(e)}")
+        print(f"Error type: {type(e)}")
+        import traceback
+        print(f"Traceback: {traceback.format_exc()}")
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Error updating schematic from canvas: {str(e)}"
         ) 

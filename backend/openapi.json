@@ -642,6 +642,61 @@
                 }
             }
         },
+        "/api/v1/schematics/{schematic_id}/canvas": {
+            "put": {
+                "tags": [
+                    "schematics"
+                ],
+                "summary": "Update Schematic From Canvas",
+                "description": "Update a schematic from canvas data by converting to KiCad format",
+                "operationId": "update_schematic_from_canvas_api_v1_schematics__schematic_id__canvas_put",
+                "parameters": [
+                    {
+                        "name": "schematic_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Schematic Id"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Canvas data containing objects array and metadata"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SchematicResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/pcbs/": {
             "post": {
                 "tags": [
