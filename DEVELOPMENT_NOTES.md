@@ -318,19 +318,85 @@ The schematic editor is fully functional with:
 - Backend exports net labels as KiCad Label objects
 - Keyboard shortcut (L) for quick access
 
+## Recent Development (Dec 2024) - Symbol Rendering Issue
+
+### Problem Identified
+- Frontend uses hardcoded symbols instead of actual KiCad symbol data from database
+- GND symbol (name='0', reference_prefix='GND') displays as generic rectangle
+- Issue affects all 19,477 symbols in the library
+
+### Solution Attempted
+1. Created `kicadSymbolParser.ts` - Parses KiCad symbol format to drawable shapes
+2. Created `KiCadSymbolRenderer.tsx` - Renders parsed symbols using React Konva
+3. Modified `ComponentSymbols.tsx` to use KiCad renderer when symbol_data exists
+
+### Current Status: PARSER COMPLETELY FAILING ❌
+- **ALL symbols fail to parse** - console shows "Failed to parse symbol data" for every component
+- Resistors, capacitors, diodes only appear correct because hardcoded fallback symbols exist
+- GND and MCU show as generic rectangles because no hardcoded symbols exist for them
+- **Parser is not working at all** - the "progress" was just the fallback system
+
+### What's Actually Happening
+1. User selects component from library
+2. Component has `symbol_data` from database
+3. Parser attempts to parse KiCad S-expression format
+4. **Parser fails for EVERY component** (returns null)
+5. System falls back to hardcoded symbols
+6. If hardcoded symbol exists (R, C, D) → looks correct
+7. If no hardcoded symbol (GND, MCU) → generic rectangle
+
+### The Deception
+- It LOOKS like basic symbols work (they render correctly)
+- But they're ALL using hardcoded symbols, not parsed data
+- The parser has 0% success rate despite appearing to work
+
 ## Next Development Priorities
 
-1. **KiCad Export Improvements**:
-   - Test and validate junction export
-
-2. **Phase 5: PCB Layout Editor** - Implement PCB design capabilities
-
-3. **Enhanced Symbol Rendering** - Parse actual KiCad symbol files
-
+1. **Fix Symbol Rendering** - Debug parser to handle actual KiCad symbol format
+2. **KiCad Export Improvements** - Test and validate junction export
+3. **Phase 5: PCB Layout Editor** - Implement PCB design capabilities
 4. **Save/Load Functionality** - Persist schematic drawings to backend
-
 5. **Electrical Rules Check** - Basic connectivity validation
 
-6. **Advanced Features** - Net highlighting, BOM generation, manufacturing files
+The foundation is solid but symbol rendering needs immediate attention.
 
-The foundation is solid and extensible, ready for additional EDA features and capabilities.
+## Summary for Next Session
+
+### Symbol Parser Issue - ONGOING (December 2024)
+
+**Issue**: KiCad symbol parser failing to parse complex symbols and wire snapping not working
+
+**Current Problems**:
+1. Parser finds 0 symbol units for all symbols (empty array)
+2. Simple symbols (C) have shapes but complex ones (PIC16F877A) have none
+3. Wire terminals not snapping to component pins
+
+**Research Findings from KiCad Documentation**:
+- KiCad symbols use multi-unit structure: `symbol_X_Y` where X=unit number, Y=style variant
+- Unit 0 contains graphics common to all units
+- Complex ICs like MCUs split pins across multiple units for readability
+- Symbol format from KiCad 6+ uses S-expression format in .kicad_sym files
+- Graphics (rectangles, polylines, circles, arcs) are nested inside symbol units
+- Example structure:
+  ```
+  (symbol "DeviceName"
+    (symbol "DeviceName_0_1"  ; Unit 0, Style 1 (common graphics)
+      (rectangle ...)
+      (polyline ...)
+    )
+    (symbol "DeviceName_1_1"  ; Unit 1, Style 1 (unit-specific)
+      (pin ...)
+    )
+  )
+  ```
+
+**Attempted Fixes (Not Working)**:
+1. Updated parser to search for `symbol_\d+_\d+` patterns - but finds none
+2. Pin position calculation with centering offset - not helping wire snap
+3. Removed 90° rotation - this part works correctly
+
+**Next Steps**:
+1. Debug why symbol unit pattern matching returns empty array
+2. Log actual symbol data structure to understand format
+3. Fix pin position calculation for wire snapping
+4. Consider that symbol data might be in different format than expected
