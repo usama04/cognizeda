@@ -18,7 +18,7 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
   const { gridConfig, addObject, objects } = useCanvasStore();
   
   // Pin snapping configuration
-  const PIN_SNAP_DISTANCE = 15; // Distance in pixels for pin snapping
+  const PIN_SNAP_DISTANCE = 20; // Distance in pixels for pin snapping (increased for better UX)
 
   // Snap point to grid if enabled
   const snapToGrid = useCallback((point: Point): Point => {
@@ -37,21 +37,119 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
     const allPins: Array<{position: Point, componentId: string, pinNumber: string}> = [];
     
     objects
-      .filter(obj => obj.type === 'component' && obj.visible && obj.componentData)
+      .filter(obj => obj.type === 'component' && obj.visible)
       .forEach(component => {
-        const pins = getComponentPins(
-          component.componentData,
-          component.x,
-          component.y,
-          component.rotation || 0
-        );
+        // For components without full componentData, use simplified pin calculation
+        const value = component.value || '';
+        const reference = component.reference || '';
+        const rotation = component.rotation || 0;
+        const x = component.x;
+        const y = component.y;
         
-        pins.forEach(pin => {
+        // Log component details for debugging
+        console.log(`Component ${reference}: value='${value}', has componentData=${!!component.componentData}`);
+        
+        // Default pin positions for common components
+        // This should match the backend's pin calculation logic
+        if (reference.startsWith('R') || value.toUpperCase() === 'R' ||
+            reference.startsWith('C') || value.toUpperCase() === 'C') {
+          // Resistor/Capacitor - 30 pixels total span
+          const pinSpacing = 30; // pixels (~7.62mm at 0.254mm/pixel)
+          
+          if (rotation === 0 || rotation === 180) {
+            // Vertical orientation
+            allPins.push({
+              position: { x, y: y - pinSpacing/2 },
+              componentId: component.id,
+              pinNumber: '1'
+            });
+            allPins.push({
+              position: { x, y: y + pinSpacing/2 },
+              componentId: component.id,
+              pinNumber: '2'
+            });
+          } else {
+            // Horizontal orientation
+            allPins.push({
+              position: { x: x - pinSpacing/2, y },
+              componentId: component.id,
+              pinNumber: '1'
+            });
+            allPins.push({
+              position: { x: x + pinSpacing/2, y },
+              componentId: component.id,
+              pinNumber: '2'
+            });
+          }
+        } else if (reference.includes('GND') || value.includes('GND')) {
+          // GND symbol - pin at center
           allPins.push({
-            position: pin.position,
+            position: { x, y },
             componentId: component.id,
-            pinNumber: pin.pinNumber
+            pinNumber: '1'
           });
+        } else if (reference.includes('PWR') || value === '5V' || 
+                   reference.includes('VCC') || reference.includes('VDD')) {
+          // Power symbols - pin at center
+          allPins.push({
+            position: { x, y },
+            componentId: component.id,
+            pinNumber: '1'
+          });
+        } else if (component.componentData) {
+          // Use detailed pin calculation if available
+          const pins = getComponentPins(
+            component.componentData,
+            component.x,
+            component.y,
+            component.rotation || 0
+          );
+          
+          pins.forEach(pin => {
+            allPins.push({
+              position: pin.position,
+              componentId: component.id,
+              pinNumber: pin.pinNumber
+            });
+          });
+        } else {
+          // Generic two-pin component
+          const pinSpacing = 30; // Same as resistors
+          
+          if (rotation === 0 || rotation === 180) {
+            allPins.push({
+              position: { x, y: y - pinSpacing/2 },
+              componentId: component.id,
+              pinNumber: '1'
+            });
+            allPins.push({
+              position: { x, y: y + pinSpacing/2 },
+              componentId: component.id,
+              pinNumber: '2'
+            });
+          } else {
+            allPins.push({
+              position: { x: x - pinSpacing/2, y },
+              componentId: component.id,
+              pinNumber: '1'
+            });
+            allPins.push({
+              position: { x: x + pinSpacing/2, y },
+              componentId: component.id,
+              pinNumber: '2'
+            });
+          }
+        }
+      });
+    
+    // Also add net labels as connection points
+    objects
+      .filter(obj => obj.type === 'net_label' && obj.visible)
+      .forEach(label => {
+        allPins.push({
+          position: { x: label.x, y: label.y },
+          componentId: label.id,
+          pinNumber: 'label'
         });
       });
     

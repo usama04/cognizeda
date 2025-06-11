@@ -13,6 +13,7 @@ from kiutils.libraries import LibTable
 
 from services.storage.s3_file_handler import S3FileHandler
 from db.models import Schematic, PCB, Component, Footprint
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -334,38 +335,128 @@ class KiCadService:
                 # Process components first
                 components = [obj for obj in canvas_data["objects"] if obj.get("type") == "component"]
                 logger.info(f"Found {len(components)} components")
+                logger.info("Component positions in canvas:")
+                for comp in components:
+                    logger.info(f"  {comp.get('reference', 'unknown')}: canvas({comp.get('x', 0)}, {comp.get('y', 0)}) -> KiCad({comp.get('x', 0) * 0.254:.2f}, {comp.get('y', 0) * 0.254:.2f})mm")
+                
                 for comp in components:
                     await self._add_component_to_schematic(schematic, comp, db_session)
+                
+                # Build a map of component positions to their canvas objects
+                component_map = {}
+                for obj in canvas_data.get('objects', []):
+                    if obj.get('type') == 'component':
+                        x = float(obj.get('x', 0)) * 0.254  # Convert to mm
+                        y = float(obj.get('y', 0)) * 0.254
+                        key = (round(x, 2), round(y, 2))
+                        component_map[key] = obj
+                        logger.info(f"Canvas component {obj.get('reference', 'unknown')} at canvas ({obj.get('x', 0)}, {obj.get('y', 0)}) -> KiCad ({x:.2f}, {y:.2f})")
                 
                 # Calculate all pin positions after components are added
                 pin_positions = []
                 if hasattr(schematic, 'schematicSymbols'):
                     for symbol in schematic.schematicSymbols:
                         if hasattr(symbol, 'position'):
-                            pin_distance = 3.81  # mm
                             x = symbol.position.X
                             y = symbol.position.Y
                             
-                            # All resistors have 90° rotation (horizontal)
-                            left_pin = (x - pin_distance, y)
-                            right_pin = (x + pin_distance, y)
+                            # Get the canvas component object
+                            key = (round(x, 2), round(y, 2))
+                            canvas_component = component_map.get(key)
                             
-                            pin_positions.append(left_pin)
-                            pin_positions.append(right_pin)
+                            if not canvas_component:
+                                logger.warning(f"No canvas component found for symbol at ({x}, {y})")
+                                continue
                             
-                            ref = "Unknown"
-                            for prop in getattr(symbol, 'properties', []):
-                                if prop.key == "Reference":
-                                    ref = prop.value
-                                    break
-                            logger.info(f"Pre-calculated pins for {ref}: left=({left_pin[0]:.2f}, {left_pin[1]:.2f}), right=({right_pin[0]:.2f}, {right_pin[1]:.2f})")
+                            rotation = float(canvas_component.get('rotation', 0))
+                            component_id = canvas_component.get('componentId')
+                            
+                            # Simple pin calculation based on component type
+                            # This should match the frontend's getComponentPins logic
+                            value = canvas_component.get('value', '')
+                            reference = canvas_component.get('reference', '')
+                            
+                            # Default pin configuration for common components
+                            # Based on the visual representation in canvas
+                            # The simple placeholder is 40x20 pixels
+                            # Pins should be at the edges of the visual symbol
+                            
+                            if reference.startswith('R') or value.upper() == 'R':
+                                # Resistor - pins at top and bottom edges
+                                # Visual height is about 20 pixels (5.08mm)
+                                # Add some extra for pin extension
+                                pin_to_pin = 7.62  # 30 pixels total
+                                
+                                if rotation == 0 or rotation == 180:
+                                    # Vertical orientation
+                                    pin_positions.append((x, y - pin_to_pin/2))
+                                    pin_positions.append((x, y + pin_to_pin/2))
+                                else:
+                                    # Horizontal orientation (90 or 270 degrees)
+                                    pin_positions.append((x - pin_to_pin/2, y))
+                                    pin_positions.append((x + pin_to_pin/2, y))
+                            
+                            elif reference.startswith('C') or value.upper() == 'C':
+                                # Capacitor - similar to resistor
+                                pin_to_pin = 7.62
+                                
+                                if rotation == 0 or rotation == 180:
+                                    pin_positions.append((x, y - pin_to_pin/2))
+                                    pin_positions.append((x, y + pin_to_pin/2))
+                                else:
+                                    pin_positions.append((x - pin_to_pin/2, y))
+                                    pin_positions.append((x + pin_to_pin/2, y))
+                            
+                            elif 'PWR' in reference or 'GND' in reference or 'power' in symbol.libId.lower():
+                                # Power/Ground symbols - single pin
+                                if 'GND' in reference or 'GND' in value:
+                                    # GND symbol - pin at top
+                                    pin_positions.append((x, y))
+                                else:
+                                    # Power symbols (5V) - pin at bottom
+                                    pin_positions.append((x, y))
+                            
+                            else:
+                                # Generic component
+                                pin_to_pin = 7.62
+                                
+                                if rotation == 0 or rotation == 180:
+                                    pin_positions.append((x, y - pin_to_pin/2))
+                                    pin_positions.append((x, y + pin_to_pin/2))
+                                else:
+                                    pin_positions.append((x - pin_to_pin/2, y))
+                                    pin_positions.append((x + pin_to_pin/2, y))
+                            
+                            # Log the specific pin positions for debugging
+                            if reference.startswith('R') or reference.startswith('C'):
+                                recent_pins = pin_positions[-2:] if len(pin_positions) >= 2 else pin_positions
+                                for i, (px, py) in enumerate(recent_pins):
+                                    logger.info(f"  Pin {i+1} of {reference}: ({px:.2f}, {py:.2f}) - offset from center: ({px-x:.2f}, {py-y:.2f})")
+                            
+                            logger.info(f"Calculated pins for {reference} at ({x:.2f}, {y:.2f}) rotation: {rotation}°")
                 
-                # Store pin positions in schematic for wire processing
+                # Calculate net label positions for wire snapping
+                net_label_positions = []
+                for obj in canvas_data.get('objects', []):
+                    if obj.get('type') == 'net_label':
+                        label_x = float(obj.get('x', 0)) * 0.254  # Convert to mm
+                        label_y = float(obj.get('y', 0)) * 0.254
+                        net_label_positions.append((label_x, label_y, obj.get('text', '')))
+                        logger.info(f"Net label '{obj.get('text', '')}' at ({label_x:.2f}, {label_y:.2f})")
+                
+                # Store pin and label positions in schematic for wire processing
                 schematic._pin_positions = pin_positions
+                schematic._net_label_positions = net_label_positions
                 
                 # Process wires with pre-calculated pin positions
                 wires = [obj for obj in canvas_data["objects"] if obj.get("type") == "wire"]
                 logger.info(f"Found {len(wires)} wires")
+                logger.info("Wire endpoints in canvas:")
+                for i, wire in enumerate(wires):
+                    points = wire.get("points", [])
+                    if len(points) >= 2:
+                        logger.info(f"  Wire {i}: canvas({points[0]['x']}, {points[0]['y']}) -> ({points[-1]['x']}, {points[-1]['y']})")
+                
                 for wire in wires:
                     self._add_wire_to_schematic(schematic, wire)
                 
@@ -397,18 +488,49 @@ class KiCadService:
             with open(tmp_path, 'r', encoding='utf-8') as f:
                 file_content = f.read()
             
-            # Replace symbol IDs in lib_symbols to match component references
-            import re
-            # Find all lib_id references in components
+            # Fix lib_symbols section to properly include symbol definitions
+            # The issue is that kiutils doesn't properly serialize libSymbols
+            # We need to manually insert the symbol definitions
+            
+            # Find the lib_symbols section
+            lib_symbols_match = re.search(r'\(lib_symbols\s*\)', file_content)
+            if lib_symbols_match and hasattr(schematic, 'libSymbols') and schematic.libSymbols:
+                # Build the lib_symbols content
+                lib_symbols_content = '  (lib_symbols\n'
+                
+                for lib_sym in schematic.libSymbols:
+                    # Get the raw symbol data
+                    if hasattr(lib_sym, '_raw_data'):
+                        # Use raw data if available
+                        symbol_str = lib_sym._raw_data
+                    else:
+                        # Try to serialize the symbol
+                        try:
+                            symbol_str = lib_sym.to_sexpr()
+                        except:
+                            logger.warning(f"Could not serialize symbol {getattr(lib_sym, 'id', 'unknown')}")
+                            continue
+                    
+                    # Ensure proper indentation
+                    lines = symbol_str.strip().split('\n')
+                    indented_lines = ['    ' + line for line in lines]
+                    lib_symbols_content += '\n'.join(indented_lines) + '\n'
+                
+                lib_symbols_content += '  )\n'
+                
+                # Replace the empty lib_symbols with our content
+                file_content = file_content.replace('  (lib_symbols)', lib_symbols_content)
+                logger.info(f"Inserted {len(schematic.libSymbols)} symbol definitions into lib_symbols")
+            
+            # Also fix symbol IDs to match lib_id references
             lib_ids = re.findall(r'\(lib_id "([^"]+)"\)', file_content)
             for lib_id in set(lib_ids):
-                # Extract the symbol name part (e.g., "R" from "Device:R")
                 if ':' in lib_id:
                     _, symbol_name = lib_id.split(':', 1)
-                    # Replace (symbol "R" with (symbol "Device:R"
+                    # Fix any mismatched symbol IDs in lib_symbols
                     old_pattern = f'(symbol "{symbol_name}"'
                     new_pattern = f'(symbol "{lib_id}"'
-                    if old_pattern in file_content:
+                    if old_pattern in file_content and new_pattern not in file_content:
                         file_content = file_content.replace(old_pattern, new_pattern, 1)
                         logger.info(f"Fixed symbol ID: '{symbol_name}' -> '{lib_id}'")
             
@@ -424,16 +546,14 @@ class KiCadService:
                         x = float(obj.get("x", 0)) * 0.254  # Convert to mm
                         y = float(obj.get("y", 0)) * 0.254
                         rotation = float(obj.get("rotation", 0))
-                        # Apply same 90-degree correction as during component creation
-                        rotation_corrected = (rotation + 90) % 360
                         # Store with reference as additional key
                         ref = obj.get("reference", "")
                         # Round to avoid floating point issues
                         key = (round(x, 2), round(y, 2))
-                        rotation_map[key] = rotation_corrected
-                        logger.info(f"Rotation map: {ref} at {key} -> {rotation}° -> {rotation_corrected}° (corrected)")
+                        rotation_map[key] = rotation
+                        logger.info(f"Rotation map: {ref} at {key} -> {rotation}°")
             
-            # Store rotation map in schematic for later use
+            # Store rotation map in schematic for component and pin calculations
             schematic._rotation_map = rotation_map
             
             # Process the file line by line
@@ -476,6 +596,21 @@ class KiCadService:
                     parts = file_content.split('(sheet_instances')
                     file_content = parts[0] + '\n'.join(wire_lines) + '\n\n  (sheet_instances' + parts[1]
                     logger.info(f"Inserted {len(wire_lines)} wire segments")
+            
+            # Add net label data if present
+            if hasattr(schematic, '_label_data') and schematic._label_data:
+                label_lines = []
+                for label in schematic._label_data:
+                    # KiCad label format: (label "text" (at x y angle))
+                    # Always include angle - KiCad requires it
+                    angle = label['angle']
+                    label_lines.append(f'  (label "{label["text"]}" (at {label["position"]["X"]} {label["position"]["Y"]} {angle}))')
+                
+                # Insert labels before sheet_instances
+                if '(sheet_instances' in file_content:
+                    parts = file_content.split('(sheet_instances')
+                    file_content = parts[0] + '\n'.join(label_lines) + '\n\n  (sheet_instances' + parts[1]
+                    logger.info(f"Inserted {len(label_lines)} net labels")
             # Write fixed content back
             with open(tmp_path, 'w', encoding='utf-8') as f:
                 f.write(file_content)
@@ -527,12 +662,18 @@ class KiCadService:
             else:
                 # Use standard KiCad library references
                 value = component.get('value', 'R')
-                # Map common component values to KiCad standard symbols
-                if value.upper() == 'R':
+                reference = component.get('reference', '')
+                
+                # Map based on reference or value
+                if 'GND' in reference or 'GND' in value:
+                    symbol.libId = "power:GND"
+                elif '5V' in value or 'VCC' in reference or 'VDD' in reference:
+                    symbol.libId = "power:+5V"
+                elif value.upper() == 'R' or reference.startswith('R'):
                     symbol.libId = "Device:R"
-                elif value.upper() == 'C':
+                elif value.upper() == 'C' or reference.startswith('C'):
                     symbol.libId = "Device:C"
-                elif value.upper() == 'L':
+                elif value.upper() == 'L' or reference.startswith('L'):
                     symbol.libId = "Device:L"
                 else:
                     symbol.libId = "Device:R"  # Default to resistor
@@ -544,8 +685,7 @@ class KiCadService:
             y_pos = float(component.get("y", 0)) * pixel_to_mm
             rotation = float(component.get("rotation", 0))
             
-            # Apply 90-degree correction for orientation difference between canvas and KiCad
-            rotation_corrected = (rotation + 90) % 360
+            logger.info(f"Adding {component.get('reference', 'unknown')} to schematic at ({x_pos:.2f}, {y_pos:.2f}) with rotation {rotation}°")
             
             # Create position with all three values
             symbol.position = Position(X=x_pos, Y=y_pos)
@@ -553,15 +693,15 @@ class KiCadService:
             # IMPORTANT: Set the angle/orientation on the symbol itself, not the position
             # This is what KiCad expects for symbol orientation
             if hasattr(symbol, 'angle'):
-                symbol.angle = rotation_corrected
+                symbol.angle = rotation
             elif hasattr(symbol, 'orientation'):
-                symbol.orientation = rotation_corrected
+                symbol.orientation = rotation
             else:
                 # Try to force the angle into the position string representation
                 # This is a workaround if kiutils doesn't properly support angles
                 logger.warning(f"Symbol class doesn't have angle/orientation attribute")
             
-            logger.info(f"Component {component.get('reference', 'unknown')} at ({x_pos:.2f}, {y_pos:.2f}) rotation: {rotation}° -> {rotation_corrected}° (corrected)")
+            logger.info(f"Component {component.get('reference', 'unknown')} at ({x_pos:.2f}, {y_pos:.2f}) rotation: {rotation}°")
             
             # Set basic flags
             symbol.unit = 1
@@ -588,6 +728,8 @@ class KiCadService:
             # Value property
             val_prop = Property()
             val_prop.key = "Value"
+            # For power symbols, use the value as-is (e.g., "5V", "GND")
+            # For components, use the actual value
             val_prop.value = component.get("value", "")
             val_prop.position = Position(
                 X=float(component.get("x", 0)) * pixel_to_mm,
@@ -664,40 +806,54 @@ class KiCadService:
             # Parse the symbol data and add it to libSymbols
             from kiutils.symbol import Symbol as LibSymbol
             
-            # Create a temporary file to parse the symbol data
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.kicad_sym', delete=False) as tmp:
-                # Check if symbol_data is already wrapped in library format
-                if symbol_data.strip().startswith('(kicad_symbol_lib'):
-                    tmp.write(symbol_data)
-                else:
-                    # Wrap the symbol data in a proper library format
-                    tmp.write('(kicad_symbol_lib (version 20211014) (generator kiutils)\n')
-                    tmp.write(symbol_data)
-                    tmp.write('\n)')
-                tmp_path = tmp.name
+            # Log the raw symbol data to debug
+            logger.info(f"Raw symbol_data for {lib_id} (first 200 chars): {symbol_data[:200]}...")
             
-            try:
-                # Parse the symbol from the temporary file
-                lib = SymbolLib.from_file(tmp_path)
+            # Create a pseudo symbol object that preserves the raw data
+            class PseudoSymbol:
+                def __init__(self, id, raw_data):
+                    self.id = id
+                    self._raw_data = raw_data
                 
-                if lib.symbols:
-                    # Get the first symbol and ensure its ID matches what KiCad expects
-                    symbol = lib.symbols[0]
-                    original_id = getattr(symbol, 'id', 'NO_ID')
-                    logger.info(f"Original symbol ID: '{original_id}', setting to: '{lib_id}'")
-                    # KiCad expects the full lib_id (e.g., "Device:R")
-                    symbol.id = lib_id
-                    schematic.libSymbols.append(symbol)
-                    logger.info(f"Added symbol definition for {lib_id}")
-                else:
-                    logger.warning(f"No symbols found in symbol_data for {lib_id}")
-                    
-            except Exception as e:
-                logger.error(f"Failed to parse symbol data for {lib_id}: {e}")
-                import traceback
-                logger.error(f"Symbol parse traceback: {traceback.format_exc()}")
-            finally:
-                os.unlink(tmp_path)
+                def to_sexpr(self, indent=0):
+                    """Return the raw symbol data for serialization"""
+                    # Add proper indentation to each line
+                    lines = self._raw_data.split('\n')
+                    indented_lines = []
+                    for i, line in enumerate(lines):
+                        if i == 0:
+                            # First line gets the base indent
+                            indented_lines.append(' ' * indent + line)
+                        else:
+                            # Subsequent lines get indent + 2 (or maintain their relative indent)
+                            if line.strip():  # Only indent non-empty lines
+                                # Count existing spaces to maintain relative indentation
+                                existing_indent = len(line) - len(line.lstrip())
+                                indented_lines.append(' ' * (indent + existing_indent) + line.lstrip())
+                            else:
+                                indented_lines.append('')  # Keep empty lines empty
+                    return '\n'.join(indented_lines)
+            
+            # Store the symbol data exactly as provided from database
+            # Don't try to parse and re-serialize which might corrupt it
+            if symbol_data.strip().startswith('(symbol'):
+                # Already has symbol wrapper, ensure it has correct ID
+                import re
+                # Replace the symbol ID with the expected lib_id
+                fixed_data = re.sub(
+                    r'\(symbol\s+"[^"]*"',
+                    f'(symbol "{lib_id}"',
+                    symbol_data.strip(),
+                    count=1
+                )
+                pseudo_sym = PseudoSymbol(lib_id, fixed_data)
+            else:
+                # Needs symbol wrapper
+                wrapped_data = f'(symbol "{lib_id}" {symbol_data.strip()})'
+                pseudo_sym = PseudoSymbol(lib_id, wrapped_data)
+            
+            schematic.libSymbols.append(pseudo_sym)
+            logger.info(f"Added symbol definition for {lib_id} using raw symbol data from database")
             
         except Exception as e:
             logger.warning(f"Could not add library symbol for {lib_id}: {e}")
@@ -721,30 +877,47 @@ class KiCadService:
             if not hasattr(schematic, 'wires'):
                 schematic.wires = []
             
-            # Use pre-calculated pin positions from schematic
+            # Use pre-calculated pin and label positions from schematic
             pin_positions = getattr(schematic, '_pin_positions', [])
+            net_label_positions = getattr(schematic, '_net_label_positions', [])
             logger.info(f"Using {len(pin_positions)} pre-calculated pin positions for wire snapping")
+            logger.info(f"Using {len(net_label_positions)} net label positions for wire snapping")
             
-            # Helper function to snap point to nearest pin
-            def snap_to_pin(x, y, threshold=15.0):  # Generous threshold for better snapping
+            # Helper function to snap point to nearest pin or net label
+            def snap_to_pin(x, y, threshold=10.0):  # Increased threshold for debugging
                 best_pin = None
                 best_dist = float('inf')
+                is_net_label = False
                 
-                # Log the point we're trying to snap
-                logger.info(f"    Attempting to snap wire point ({x:.4f}, {y:.4f})")
+                # Log what we're trying to snap
+                logger.info(f"    Trying to snap point ({x:.2f}, {y:.2f})")
                 
+                # Check component pins
                 for i, (px, py) in enumerate(pin_positions):
                     dist = ((x - px)**2 + (y - py)**2)**0.5
-                    logger.info(f"      Distance to pin {i} at ({px:.4f}, {py:.4f}): {dist:.4f}mm")
+                    if dist < 20:  # Log all nearby pins
+                        logger.info(f"      Pin {i} at ({px:.2f}, {py:.2f}) - distance: {dist:.2f}mm")
                     if dist < threshold and dist < best_dist:
                         best_pin = (px, py)
                         best_dist = dist
+                        is_net_label = False
+                
+                # Check net labels (they act as connection points)
+                for (lx, ly, label_text) in net_label_positions:
+                    dist = ((x - lx)**2 + (y - ly)**2)**0.5
+                    if dist < 20:  # Log all nearby labels
+                        logger.info(f"      Label '{label_text}' at ({lx:.2f}, {ly:.2f}) - distance: {dist:.2f}mm")
+                    if dist < threshold and dist < best_dist:
+                        best_pin = (lx, ly)
+                        best_dist = dist
+                        is_net_label = True
                 
                 if best_pin:
-                    logger.info(f"    ✓ Snapping to pin at ({best_pin[0]:.4f}, {best_pin[1]:.4f}) - distance was {best_dist:.4f}mm")
+                    target_type = "net label" if is_net_label else "pin"
+                    logger.info(f"    ✓ Snapped to {target_type} at ({best_pin[0]:.4f}, {best_pin[1]:.4f}) - distance: {best_dist:.4f}mm")
                     return best_pin[0], best_pin[1]
                 else:
-                    logger.info(f"    ✗ No pin within {threshold}mm - keeping original position")
+                    logger.info(f"    ✗ No connection point within {threshold}mm")
                     return x, y
             
             # Create wire segments for each pair of points
@@ -756,7 +929,8 @@ class KiCadService:
                 end_x = float(points[i + 1]['x']) * pixel_to_mm
                 end_y = float(points[i + 1]['y']) * pixel_to_mm
                 
-                logger.info(f"  Segment {i}: ({start_x:.2f}, {start_y:.2f}) -> ({end_x:.2f}, {end_y:.2f})")
+                logger.info(f"  Wire segment {i}: Canvas pixels ({points[i]['x']}, {points[i]['y']}) -> ({points[i + 1]['x']}, {points[i + 1]['y']})")
+                logger.info(f"  Converted to mm: ({start_x:.2f}, {start_y:.2f}) -> ({end_x:.2f}, {end_y:.2f})")
                 
                 # Snap ALL wire endpoints to pins, not just first and last
                 orig_start_x, orig_start_y = start_x, start_y
@@ -769,7 +943,7 @@ class KiCadService:
                 if (orig_end_x, orig_end_y) != (end_x, end_y):
                     logger.info(f"    End point snapped from ({orig_end_x:.2f}, {orig_end_y:.2f}) to ({end_x:.2f}, {end_y:.2f})")
                 
-                logger.info(f"  Final segment: ({start_x:.2f}, {start_y:.2f}) -> ({end_x:.2f}, {end_y:.2f})")
+                logger.info(f"  Final snapped segment: ({start_x:.2f}, {start_y:.2f}) -> ({end_x:.2f}, {end_y:.2f})")
                 logger.info("  ---")
                 
                 wire_data = {
@@ -842,38 +1016,32 @@ class KiCadService:
         """
         Add a net label from canvas to KiCad schematic
         """
+        # Net labels need to be added as raw data since kiutils doesn't have proper support
+        # Store for post-processing like wires
         try:
-            from kiutils.items.schitems import Label
-            from kiutils.items.common import Position
-            import uuid
-            
             # Convert pixel to mm
             pixel_to_mm = 0.254
             
-            net_label = Label()
-            net_label.uuid = str(uuid.uuid4())
+            if not hasattr(schematic, '_label_data'):
+                schematic._label_data = []
             
-            # Set text and position
-            net_label.text = label.get('text', 'NET_LABEL')
-            net_label.position = Position(
-                X=float(label.get('x', 0)) * pixel_to_mm,
-                Y=float(label.get('y', 0)) * pixel_to_mm
-            )
-            net_label.position.angle = float(label.get('rotation', 0))
+            label_data = {
+                'text': label.get('text', 'NET_LABEL'),
+                'position': {
+                    'X': float(label.get('x', 0)) * pixel_to_mm,
+                    'Y': float(label.get('y', 0)) * pixel_to_mm
+                },
+                'angle': float(label.get('rotation', 0))
+            }
             
-            # Initialize labels list if not present
-            if not hasattr(schematic, 'labels'):
-                schematic.labels = []
-            
-            # Add label to schematic
-            schematic.labels.append(net_label)
-            
-            logger.info(f"Added net label '{label.get('text', '')}' at ({label.get('x', 0)}, {label.get('y', 0)})")
+            schematic._label_data.append(label_data)
+            logger.info(f"Added net label '{label.get('text', '')}' at ({label.get('x', 0)}, {label.get('y', 0)}) for post-processing")
             
         except Exception as e:
-            logger.error(f"Error adding net label to schematic: {e}")
+            logger.error(f"Error preparing net label: {e}")
             import traceback
             logger.error(f"Net label traceback: {traceback.format_exc()}")
+    
     
     # PCB Operations
     async def parse_pcb(self, file_content: bytes) -> Dict[str, Any]:
