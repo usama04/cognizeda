@@ -389,12 +389,18 @@ class KiCadService:
                                 
                                 if rotation == 0 or rotation == 180:
                                     # Vertical orientation
-                                    pin_positions.append((x, y - pin_to_pin/2))
-                                    pin_positions.append((x, y + pin_to_pin/2))
+                                    pin1 = (x, y - pin_to_pin/2)
+                                    pin2 = (x, y + pin_to_pin/2)
+                                    pin_positions.append(pin1)
+                                    pin_positions.append(pin2)
+                                    logger.info(f"  Resistor {reference} vertical pins: top({pin1[0]:.2f}, {pin1[1]:.2f}), bottom({pin2[0]:.2f}, {pin2[1]:.2f})")
                                 else:
                                     # Horizontal orientation (90 or 270 degrees)
-                                    pin_positions.append((x - pin_to_pin/2, y))
-                                    pin_positions.append((x + pin_to_pin/2, y))
+                                    pin1 = (x - pin_to_pin/2, y)
+                                    pin2 = (x + pin_to_pin/2, y)
+                                    pin_positions.append(pin1)
+                                    pin_positions.append(pin2)
+                                    logger.info(f"  Resistor {reference} horizontal pins: left({pin1[0]:.2f}, {pin1[1]:.2f}), right({pin2[0]:.2f}, {pin2[1]:.2f})")
                             
                             elif reference.startswith('C') or value.upper() == 'C':
                                 # Capacitor - similar to resistor
@@ -451,14 +457,22 @@ class KiCadService:
                 # Process wires with pre-calculated pin positions
                 wires = [obj for obj in canvas_data["objects"] if obj.get("type") == "wire"]
                 logger.info(f"Found {len(wires)} wires")
-                logger.info("Wire endpoints in canvas:")
+                logger.info("Wire details in canvas:")
                 for i, wire in enumerate(wires):
                     points = wire.get("points", [])
                     if len(points) >= 2:
-                        logger.info(f"  Wire {i}: canvas({points[0]['x']}, {points[0]['y']}) -> ({points[-1]['x']}, {points[-1]['y']})")
+                        logger.info(f"  Wire {i} ({len(points)} points):")
+                        for j, pt in enumerate(points):
+                            logger.info(f"    Point {j}: ({pt.get('x', 0)}, {pt.get('y', 0)})")
                 
+                # Collect all wire segments for junction detection
+                all_wire_segments = []
                 for wire in wires:
                     self._add_wire_to_schematic(schematic, wire)
+                
+                # Post-process to detect and add junctions where wires meet
+                if hasattr(schematic, '_wire_data'):
+                    self._detect_and_add_junctions(schematic)
                 
                 # Process junctions
                 junctions = [obj for obj in canvas_data["objects"] if obj.get("type") == "junction"]
@@ -516,7 +530,7 @@ class KiCadService:
                     indented_lines = ['    ' + line for line in lines]
                     lib_symbols_content += '\n'.join(indented_lines) + '\n'
                 
-                lib_symbols_content += '  )\n'
+                lib_symbols_content += '  )'
                 
                 # Replace the empty lib_symbols with our content
                 file_content = file_content.replace('  (lib_symbols)', lib_symbols_content)
@@ -587,15 +601,16 @@ class KiCadService:
                 # Find where to insert wires (after symbols, before sheet_instances)
                 wire_lines = []
                 for wire in schematic._wire_data:
-                    start = wire['startPosition']
-                    end = wire['endPosition']
-                    wire_lines.append(f'  (wire (pts (xy {start["X"]} {start["Y"]}) (xy {end["X"]} {end["Y"]})))')
+                    points = wire['points']
+                    # Build the pts list with all points
+                    pts_list = ' '.join([f'(xy {p["X"]} {p["Y"]})' for p in points])
+                    wire_lines.append(f'  (wire (pts {pts_list}))')
                 
                 # Insert wires before sheet_instances
                 if '(sheet_instances' in file_content:
                     parts = file_content.split('(sheet_instances')
                     file_content = parts[0] + '\n'.join(wire_lines) + '\n\n  (sheet_instances' + parts[1]
-                    logger.info(f"Inserted {len(wire_lines)} wire segments")
+                    logger.info(f"Inserted {len(wire_lines)} wires with multiple segments")
             
             # Add net label data if present
             if hasattr(schematic, '_label_data') and schematic._label_data:
@@ -920,53 +935,183 @@ class KiCadService:
                     logger.info(f"    ✗ No connection point within {threshold}mm")
                     return x, y
             
-            # Create wire segments for each pair of points
-            # Store as simple objects that will be serialized correctly
+            # Helper function to convert diagonal segments to orthogonal (right-angle) segments
+            def make_orthogonal_path(start_point, end_point, prefer_horizontal_first=True):
+                """
+                Convert a diagonal path into orthogonal (horizontal + vertical) segments.
+                Returns a list of points including start, corner(s), and end.
+                """
+                x1, y1 = start_point['X'], start_point['Y']
+                x2, y2 = end_point['X'], end_point['Y']
+                
+                # If already horizontal or vertical, return as-is
+                if abs(x2 - x1) < 0.01:  # Vertical
+                    return [start_point, end_point]
+                elif abs(y2 - y1) < 0.01:  # Horizontal
+                    return [start_point, end_point]
+                
+                # Create orthogonal path
+                if prefer_horizontal_first:
+                    # Go horizontal first, then vertical
+                    corner = {'X': x2, 'Y': y1}
+                else:
+                    # Go vertical first, then horizontal
+                    corner = {'X': x1, 'Y': y2}
+                
+                return [start_point, corner, end_point]
+            
+            # Process all points in the wire
             logger.info(f"Processing wire with {len(points)} points")
-            for i in range(len(points) - 1):
-                start_x = float(points[i]['x']) * pixel_to_mm
-                start_y = float(points[i]['y']) * pixel_to_mm
-                end_x = float(points[i + 1]['x']) * pixel_to_mm
-                end_y = float(points[i + 1]['y']) * pixel_to_mm
+            
+            # Convert all points to mm and apply snapping
+            wire_points = []
+            for i, point in enumerate(points):
+                x = float(point['x']) * pixel_to_mm
+                y = float(point['y']) * pixel_to_mm
                 
-                logger.info(f"  Wire segment {i}: Canvas pixels ({points[i]['x']}, {points[i]['y']}) -> ({points[i + 1]['x']}, {points[i + 1]['y']})")
-                logger.info(f"  Converted to mm: ({start_x:.2f}, {start_y:.2f}) -> ({end_x:.2f}, {end_y:.2f})")
+                logger.info(f"  Point {i}: Canvas pixels ({point['x']}, {point['y']}) -> mm ({x:.2f}, {y:.2f})")
                 
-                # Snap ALL wire endpoints to pins, not just first and last
-                orig_start_x, orig_start_y = start_x, start_y
-                start_x, start_y = snap_to_pin(start_x, start_y)
-                if (orig_start_x, orig_start_y) != (start_x, start_y):
-                    logger.info(f"    Start point snapped from ({orig_start_x:.2f}, {orig_start_y:.2f}) to ({start_x:.2f}, {start_y:.2f})")
+                # Snap to pins for first and last points, or all points
+                orig_x, orig_y = x, y
+                x, y = snap_to_pin(x, y)
+                if (orig_x, orig_y) != (x, y):
+                    logger.info(f"    Snapped from ({orig_x:.2f}, {orig_y:.2f}) to ({x:.2f}, {y:.2f})")
                 
-                orig_end_x, orig_end_y = end_x, end_y
-                end_x, end_y = snap_to_pin(end_x, end_y)
-                if (orig_end_x, orig_end_y) != (end_x, end_y):
-                    logger.info(f"    End point snapped from ({orig_end_x:.2f}, {orig_end_y:.2f}) to ({end_x:.2f}, {end_y:.2f})")
-                
-                logger.info(f"  Final snapped segment: ({start_x:.2f}, {start_y:.2f}) -> ({end_x:.2f}, {end_y:.2f})")
-                logger.info("  ---")
-                
-                wire_data = {
-                    'startPosition': {
-                        'X': start_x,
-                        'Y': start_y
-                    },
-                    'endPosition': {
-                        'X': end_x,
-                        'Y': end_y
-                    }
-                }
+                # Only add point if it's different from the last one (avoid duplicates)
+                new_point = {'X': x, 'Y': y}
+                if not wire_points or (wire_points[-1]['X'] != x or wire_points[-1]['Y'] != y):
+                    wire_points.append(new_point)
+                else:
+                    logger.info(f"    Skipping duplicate point at ({x:.2f}, {y:.2f})")
+            
+            # Add wire segments to schematic data
+            if len(wire_points) >= 2:
                 # Add to temporary wire list for post-processing
                 if not hasattr(schematic, '_wire_data'):
                     schematic._wire_data = []
-                schematic._wire_data.append(wire_data)
-            
-            logger.info(f"Added wire with {len(points)} points as {len(points)-1} segments")
+                
+                # Process wire segments with orthogonal routing
+                if len(wire_points) == 2:
+                    # Simple two-point wire - convert to orthogonal if diagonal
+                    p1, p2 = wire_points[0], wire_points[1]
+                    
+                    # Check if diagonal
+                    if abs(p2['X'] - p1['X']) > 0.01 and abs(p2['Y'] - p1['Y']) > 0.01:
+                        logger.info(f"  Converting diagonal wire to orthogonal segments")
+                        
+                        # Decide routing preference based on relative positions
+                        # If horizontal distance is greater, go horizontal first
+                        prefer_h_first = abs(p2['X'] - p1['X']) > abs(p2['Y'] - p1['Y'])
+                        
+                        orthogonal_points = make_orthogonal_path(p1, p2, prefer_h_first)
+                        
+                        # Create segments for each pair of consecutive points
+                        for i in range(len(orthogonal_points) - 1):
+                            segment = {
+                                'points': [orthogonal_points[i], orthogonal_points[i + 1]]
+                            }
+                            schematic._wire_data.append(segment)
+                            logger.info(f"  Created orthogonal segment: ({orthogonal_points[i]['X']:.2f}, {orthogonal_points[i]['Y']:.2f}) -> ({orthogonal_points[i+1]['X']:.2f}, {orthogonal_points[i+1]['Y']:.2f})")
+                    else:
+                        # Already horizontal or vertical
+                        wire_segment = {
+                            'points': wire_points
+                        }
+                        schematic._wire_data.append(wire_segment)
+                        logger.info(f"  Created straight wire: ({p1['X']:.2f}, {p1['Y']:.2f}) -> ({p2['X']:.2f}, {p2['Y']:.2f})")
+                else:
+                    # Multi-point wire - process each segment
+                    logger.info(f"  Multi-point wire with {len(wire_points)} points detected")
+                    
+                    segments_created = 0
+                    for i in range(len(wire_points) - 1):
+                        p1 = wire_points[i]
+                        p2 = wire_points[i + 1]
+                        
+                        # Check if this segment is diagonal
+                        if abs(p2['X'] - p1['X']) > 0.01 and abs(p2['Y'] - p1['Y']) > 0.01:
+                            logger.info(f"    Converting diagonal segment {i} to orthogonal")
+                            
+                            # For multi-segment wires, prefer routing that maintains direction
+                            # when possible to avoid zig-zag patterns
+                            prefer_h_first = True
+                            if i > 0:
+                                # Check previous segment direction
+                                prev = wire_points[i - 1]
+                                if abs(p1['X'] - prev['X']) < 0.01:  # Previous was vertical
+                                    prefer_h_first = True  # Go horizontal next
+                                else:  # Previous was horizontal
+                                    prefer_h_first = False  # Go vertical next
+                            
+                            orthogonal_points = make_orthogonal_path(p1, p2, prefer_h_first)
+                            
+                            # Skip the first point to avoid duplication with previous segment
+                            start_idx = 1 if i > 0 and len(orthogonal_points) > 2 else 0
+                            
+                            for j in range(start_idx, len(orthogonal_points) - 1):
+                                segment = {
+                                    'points': [orthogonal_points[j], orthogonal_points[j + 1]]
+                                }
+                                schematic._wire_data.append(segment)
+                                segments_created += 1
+                                logger.info(f"    Segment {segments_created}: ({orthogonal_points[j]['X']:.2f}, {orthogonal_points[j]['Y']:.2f}) -> ({orthogonal_points[j+1]['X']:.2f}, {orthogonal_points[j+1]['Y']:.2f})")
+                        else:
+                            # Already horizontal or vertical
+                            segment = {
+                                'points': [p1, p2]
+                            }
+                            schematic._wire_data.append(segment)
+                            segments_created += 1
+                            logger.info(f"    Segment {segments_created}: ({p1['X']:.2f}, {p1['Y']:.2f}) -> ({p2['X']:.2f}, {p2['Y']:.2f})")
+                    
+                    logger.info(f"  Total segments created: {segments_created}")
+                
+                logger.info(f"Wire processing complete with {len(schematic._wire_data)} segments in _wire_data")
+            else:
+                logger.warning(f"Wire has less than 2 unique points after removing duplicates, skipping")
+                return
             
         except Exception as e:
             logger.error(f"Error adding wire to schematic: {e}")
             import traceback
             logger.error(f"Wire traceback: {traceback.format_exc()}")
+    
+    def _detect_and_add_junctions(self, schematic: KiSchematic):
+        """
+        Detect junction points where 3 or more wire segments meet
+        """
+        try:
+            if not hasattr(schematic, '_wire_data') or not schematic._wire_data:
+                return
+            
+            # Count connections at each point
+            point_connections = {}
+            
+            for wire in schematic._wire_data:
+                for point in wire['points']:
+                    key = (round(point['X'], 2), round(point['Y'], 2))
+                    if key not in point_connections:
+                        point_connections[key] = 0
+                    point_connections[key] += 1
+            
+            # Find points with 3+ connections (junctions)
+            junction_points = []
+            for point, count in point_connections.items():
+                # A point appears twice for each wire segment (as start and end)
+                # So 3+ wire segments meeting means 6+ connections
+                if count >= 6:
+                    junction_points.append(point)
+                    logger.info(f"Detected junction at ({point[0]:.2f}, {point[1]:.2f}) with {count//2} wire segments")
+            
+            # Add junctions to schematic if not already present
+            if junction_points and not hasattr(schematic, 'junctions'):
+                schematic.junctions = []
+            
+            # Note: Junctions are typically added explicitly by the user,
+            # so we just log the detection here
+            
+        except Exception as e:
+            logger.error(f"Error detecting junctions: {e}")
     
     def _add_junction_to_schematic(self, schematic: KiSchematic, junction: Dict[str, Any]):
         """
