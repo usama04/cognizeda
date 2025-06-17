@@ -14,6 +14,9 @@ interface KiCadSymbolRendererProps {
   reference?: string;
   value?: string;
   showLabels?: boolean;
+  mirror?: 'not_mirrored' | 'horizontal' | 'vertical';
+  showPinNames?: boolean;
+  showPinNumbers?: boolean;
 }
 
 // Render a single shape from parsed symbol data
@@ -153,6 +156,9 @@ export const KiCadSymbolRenderer: React.FC<KiCadSymbolRendererProps> = ({
   reference,
   value,
   showLabels = true,
+  mirror = 'not_mirrored',
+  showPinNames = true,
+  showPinNumbers = false,
 }) => {
   const parsed = parseKiCadSymbol(component.symbol_data);
   
@@ -166,9 +172,12 @@ export const KiCadSymbolRenderer: React.FC<KiCadSymbolRendererProps> = ({
   const centerY = (parsed.bounds.minY + parsed.bounds.maxY) / 2;
   
 
+  // Apply mirror transformation
+  const scaleX = mirror === 'horizontal' ? -scale : scale;
+  const scaleY = mirror === 'vertical' ? -scale : scale;
   
   return (
-    <Group x={x} y={y} rotation={rotation} scaleX={scale} scaleY={scale}>
+    <Group x={x} y={y} rotation={rotation} scaleX={scaleX} scaleY={scaleY}>
       {/* Symbol shapes centered */}
       <Group x={-centerX} y={-centerY}>
         {parsed.shapes.map((shape, index) => (

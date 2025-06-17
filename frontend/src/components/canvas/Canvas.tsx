@@ -20,6 +20,7 @@ interface CanvasProps {
   hasActiveSchematic?: boolean;
   currentSchematic?: SchematicResponse | null;
   project?: ProjectResponse | null;
+  onComponentDoubleClick?: (componentId: string) => void;
 }
 
 export const Canvas: React.FC<CanvasProps> = ({ 
@@ -28,7 +29,8 @@ export const Canvas: React.FC<CanvasProps> = ({
   selectedComponent, 
   hasActiveSchematic = false,
   currentSchematic,
-  project 
+  project,
+  onComponentDoubleClick
 }) => {
   const stageRef = useRef<any>(null);
   const [isPanning, setIsPanning] = useState(false);
@@ -477,6 +479,7 @@ export const Canvas: React.FC<CanvasProps> = ({
                 selectionTool.handleComponentClick(id, event);
               }
             }}
+            onComponentDoubleClick={onComponentDoubleClick}
           />
           
           {/* Render wires */}
