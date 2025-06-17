@@ -6,7 +6,7 @@ import type { CanvasObject } from '../types/canvas';
 
 interface UseAutosaveOptions {
   currentSchematic: SchematicResponse | null;
-  project: ProjectResponse | null;
+  project: ProjectResponse | null | undefined;
   enabled?: boolean;
   delayMs?: number;
 }
