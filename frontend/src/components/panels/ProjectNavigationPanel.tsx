@@ -142,7 +142,7 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
                   {/* Add New Schematic Button */}
                   <button
                     onClick={onCreateNewSchematic}
-                    className="flex items-center w-full px-2 py-1 text-sm text-blue-600 hover:bg-blue-50 rounded"
+                    className="flex items-center w-full px-2 py-1 text-sm text-blue-700 bg-blue-100 hover:bg-blue-200 rounded"
                   >
                     <Plus className="w-4 h-4 mr-2" />
                     Add Schematic
@@ -189,11 +189,11 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
                   
                   {/* Add New PCB Button - TODO: Implement */}
                   <button
-                    onClick={() => {/* TODO: Implement PCB creation */}}
-                    className="flex items-center w-full px-2 py-1 text-sm text-green-600 hover:bg-green-50 rounded"
+                  onClick={() => {/* TODO: Implement PCB creation */}}
+                  className="flex items-center w-full px-2 py-1 text-sm text-green-700 bg-green-100 hover:bg-green-200 rounded"
                   >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add PCB
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add PCB
                   </button>
                 </div>
               )}

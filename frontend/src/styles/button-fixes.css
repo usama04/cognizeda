@@ -1,0 +1,59 @@
+/* Button visibility fixes for CognizEDA */
+/* These styles ensure all buttons are visible with proper contrast */
+
+/* Global button improvements */
+button {
+  /* Ensure minimum opacity */
+  min-opacity: 1;
+  /* Ensure text has weight */
+  font-weight: 500;
+}
+
+/* Fix white/light background buttons to have visible borders and text */
+button[class*="bg-white"],
+button[class*="bg-gray-50"],
+button[class*="bg-gray-100"],
+button[class*="bg-gray-200"] {
+  /* Dark text for contrast */
+  color: rgb(31, 41, 55) !important; /* gray-800 */
+  /* Add visible border */
+  border: 1px solid rgb(107, 114, 128) !important; /* gray-500 */
+}
+
+/* Fix border colors to be more visible */
+button[class*="border-gray-200"],
+button[class*="border-gray-300"] {
+  border-color: rgb(107, 114, 128) !important; /* gray-500 */
+}
+
+/* Ensure blue buttons have proper contrast */
+button[class*="bg-blue-"] {
+  background-color: rgb(59, 130, 246) !important; /* blue-500 */
+  color: white !important;
+}
+
+/* Fix gray text to be darker */
+button[class*="text-gray-300"],
+button[class*="text-gray-400"],
+button[class*="text-gray-500"],
+button[class*="text-gray-600"],
+button[class*="text-gray-700"] {
+  color: rgb(31, 41, 55) !important; /* gray-800 */
+}
+
+/* Ensure hover states are visible */
+button[class*="hover:bg-gray-50"]:hover,
+button[class*="hover:bg-gray-100"]:hover {
+  background-color: rgb(209, 213, 219) !important; /* gray-300 */
+}
+
+/* Fix modal and form buttons */
+.fixed button,
+form button {
+  min-height: 36px;
+}
+
+/* Ensure disabled buttons are still somewhat visible */
+button:disabled {
+  opacity: 0.5 !important;
+}

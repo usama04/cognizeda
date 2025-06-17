@@ -15,6 +15,9 @@ interface ComponentSymbolProps {
   reference?: string;
   value?: string;
   showLabels?: boolean;
+  mirror?: 'not_mirrored' | 'horizontal' | 'vertical';
+  showPinNames?: boolean;
+  showPinNumbers?: boolean;
 }
 
 // Helper function to get pin positions for a component
@@ -39,6 +42,9 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
   reference,
   value,
   showLabels = true,
+  mirror = 'not_mirrored',
+  showPinNames = true,
+  showPinNumbers = false,
 }) => {
   // Try to parse symbol data if available
   if (component.symbol_data && component.symbol_data.trim() !== '') {
@@ -56,6 +62,9 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
           reference={reference}
           value={value}
           showLabels={showLabels}
+          mirror={mirror}
+          showPinNames={showPinNames}
+          showPinNumbers={showPinNumbers}
         />
       );
     }
@@ -64,13 +73,17 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
   // If no symbol data or parse failed, show a simple placeholder
   console.warn(`No symbol data available for ${component.name} (${component.reference_prefix})`);
   
+  // Apply mirror transformation
+  const scaleX = mirror === 'horizontal' ? -scale : scale;
+  const scaleY = mirror === 'vertical' ? -scale : scale;
+  
   return (
     <Group
       x={x}
       y={y}
       rotation={rotation}
-      scaleX={scale}
-      scaleY={scale}
+      scaleX={scaleX}
+      scaleY={scaleY}
     >
       {/* Simple placeholder rectangle */}
       <Rect

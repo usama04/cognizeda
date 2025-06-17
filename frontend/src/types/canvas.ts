@@ -83,6 +83,10 @@ export interface CanvasObject {
   componentId?: string;
   componentData?: any; // Store the full component data for rendering
   footprint?: string;
+  datasheet?: string;
+  mirror?: 'not_mirrored' | 'horizontal' | 'vertical';
+  showPinNames?: boolean;
+  showPinNumbers?: boolean;
   pins?: PinConnection[];
   // Text-specific properties
   fontFamily?: string;

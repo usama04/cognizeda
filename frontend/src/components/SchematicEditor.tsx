@@ -5,9 +5,10 @@ import { ProjectNavigationPanel } from './panels/ProjectNavigationPanel';
 import { PropertiesPanel } from './panels/PropertiesPanel';
 import { ComponentLibraryModal } from './modals/ComponentLibraryModal';
 import { CreateSchematicModal } from './modals/CreateSchematicModal';
+import { ComponentPropertiesModal } from './modals/ComponentPropertiesModal';
 import type { ComponentResponse, ProjectResponse, SchematicResponse } from '../types/api';
 import { useCanvasStore } from '../stores/canvasStore';
-import { CanvasMode } from '../types/canvas';
+import { CanvasMode, type CanvasObject } from '../types/canvas';
 import { ArrowLeft, Save, Download } from 'lucide-react';
 import { useAutosave } from '../hooks/useAutosave';
 import { schematicApi } from '../api/services';
@@ -24,6 +25,8 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
   const [showComponentLibrary, setShowComponentLibrary] = useState(false);
   const [showCreateSchematic, setShowCreateSchematic] = useState(false);
   const [refreshProjectNav, setRefreshProjectNav] = useState(0);
+  const [editingComponent, setEditingComponent] = useState<CanvasObject | null>(null);
+  const [showComponentProperties, setShowComponentProperties] = useState(false);
   
   // Get selected objects from canvas store
   const { selectedObjects, objects, mode, setMode } = useCanvasStore();
@@ -107,6 +110,14 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
     setCurrentSchematic(schematic);
     console.log('Opening schematic:', schematic);
     // TODO: Load schematic data into canvas
+  };
+
+  const handleComponentDoubleClick = (componentId: string) => {
+    const component = objects.find(obj => obj.id === componentId);
+    if (component && component.type === 'component') {
+      setEditingComponent(component);
+      setShowComponentProperties(true);
+    }
   };
 
   return (
@@ -201,6 +212,7 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
             hasActiveSchematic={currentSchematic !== null}
             currentSchematic={currentSchematic}
             project={project}
+            onComponentDoubleClick={handleComponentDoubleClick}
           />
         </div>
 
@@ -230,6 +242,16 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
           onSchematicCreated={handleSchematicCreated}
         />
       )}
+
+      {/* Component Properties Modal */}
+      <ComponentPropertiesModal
+        isOpen={showComponentProperties}
+        onClose={() => {
+          setShowComponentProperties(false);
+          setEditingComponent(null);
+        }}
+        component={editingComponent}
+      />
 
       {/* Status bar */}
       <div className="h-8 bg-gray-100 border-t border-gray-200 px-4 flex items-center text-sm text-gray-600">

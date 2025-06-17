@@ -171,11 +171,13 @@ export const useComponentTool = ({
 interface ComponentRendererProps {
   components: CanvasObject[];
   onComponentSelect?: (componentId: string, event: Konva.KonvaEventObject<MouseEvent>) => void;
+  onComponentDoubleClick?: (componentId: string) => void;
 }
 
 export const ComponentRenderer: React.FC<ComponentRendererProps> = ({ 
   components, 
-  onComponentSelect 
+  onComponentSelect,
+  onComponentDoubleClick
 }) => {
   return (
     <>
@@ -206,6 +208,10 @@ export const ComponentRenderer: React.FC<ComponentRendererProps> = ({
                 e.cancelBubble = true; // Prevent event bubbling
                 onComponentSelect?.(component.id, e);
               }}
+              onDblClick={(e) => {
+                e.cancelBubble = true; // Prevent event bubbling
+                onComponentDoubleClick?.(component.id);
+              }}
             >
               <ComponentSymbol
                 component={componentData}
@@ -216,6 +222,9 @@ export const ComponentRenderer: React.FC<ComponentRendererProps> = ({
                 reference={component.reference}
                 value={component.value}
                 showLabels={true}
+                mirror={component.mirror || 'not_mirrored'}
+                showPinNames={component.showPinNames !== false}
+                showPinNumbers={component.showPinNumbers === true}
               />
             </Group>
           );
