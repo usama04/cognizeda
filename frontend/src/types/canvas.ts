@@ -9,6 +9,12 @@ export enum CanvasMode {
   TEXT = 'text',
   MEASURE = 'measure',
   NET_LABEL = 'net_label',
+  // Symbol editor modes
+  RECTANGLE = 'rectangle',
+  CIRCLE = 'circle',
+  ARC = 'arc',
+  POLYLINE = 'polyline',
+  PIN = 'pin',
 }
 
 // Point type for coordinates

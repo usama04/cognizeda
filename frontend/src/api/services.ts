@@ -1,6 +1,8 @@
 import { apiClient } from './client';
 import type {
   ComponentResponse,
+  ComponentCreate,
+  ComponentUpdate,
   ComponentSearchParams,
   FootprintResponse,
   FootprintSearchParams,
@@ -11,6 +13,9 @@ import type {
   PCBResponse,
   PCBCreate
 } from '../types/api';
+
+// Re-export symbolApi
+export { symbolApi } from './symbols';
 
 // Component API
 export const componentApi = {
@@ -39,6 +44,23 @@ export const componentApi = {
   ): Promise<ComponentResponse[]> => {
     const response = await apiClient.get(`/components/library/${libraryName}`, { params });
     return response.data;
+  },
+
+  // Create component
+  create: async (data: ComponentCreate): Promise<ComponentResponse> => {
+    const response = await apiClient.post('/components', data);
+    return response.data;
+  },
+
+  // Update component
+  update: async (id: string, data: ComponentUpdate): Promise<ComponentResponse> => {
+    const response = await apiClient.put(`/components/${id}`, data);
+    return response.data;
+  },
+
+  // Delete component
+  delete: async (id: string): Promise<void> => {
+    await apiClient.delete(`/components/${id}`);
   },
 };
 

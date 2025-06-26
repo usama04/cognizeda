@@ -13,6 +13,10 @@ interface CanvasStore extends CanvasState {
   // Canvas objects - changed from Map to array for easier use
   objects: CanvasObject[];
   
+  // History for undo/redo
+  history: CanvasObject[][];
+  historyIndex: number;
+  
   // Actions
   setMode: (mode: CanvasMode) => void;
   setZoom: (zoom: number) => void;
@@ -40,6 +44,10 @@ interface CanvasStore extends CanvasState {
   selectAll: () => void;
   deselectAll: () => void;
   setHoveredObject: (objectId: string | null) => void;
+  
+  // Undo/Redo
+  undo: () => void;
+  redo: () => void;
   
   // Utility
   getObject: (objectId: string) => CanvasObject | undefined;
@@ -82,6 +90,8 @@ export const useCanvasStore = create<CanvasStore>()(
       selectedObjects: [],
       hoveredObject: null,
       objects: [], // Changed from Map to array
+      history: [[]],
+      historyIndex: 0,
 
       // Mode and view actions
       setMode: (mode) => set({ mode }),
@@ -131,35 +141,89 @@ export const useCanvasStore = create<CanvasStore>()(
       setActiveLayer: (layerId) => set({ activeLayerId: layerId }),
 
       // Object management
-      addObject: (object) => 
-        set((state) => ({
-          objects: [...state.objects, object]
-        })),
+      addObject: (object) => {
+        const newObjects = [...get().objects, object];
+        set({ objects: newObjects });
+        // Add to history
+        const { history, historyIndex } = get();
+        const newHistory = history.slice(0, historyIndex + 1);
+        newHistory.push(newObjects);
+        set({ history: newHistory, historyIndex: newHistory.length - 1 });
+      },
         
-      updateObject: (objectId, updates) => 
-        set((state) => ({
-          objects: state.objects.map(obj => 
-            obj.id === objectId ? { ...obj, ...updates } : obj
-          )
-        })),
+      updateObject: (objectId, updates) => {
+        const newObjects = get().objects.map(obj => 
+          obj.id === objectId ? { ...obj, ...updates } : obj
+        );
+        set({ objects: newObjects });
+        // Add to history
+        const { history, historyIndex } = get();
+        const newHistory = history.slice(0, historyIndex + 1);
+        newHistory.push(newObjects);
+        set({ history: newHistory, historyIndex: newHistory.length - 1 });
+      },
         
-      deleteObject: (objectId) => 
-        set((state) => ({
-          objects: state.objects.filter(obj => obj.id !== objectId),
-          selectedObjects: state.selectedObjects.filter(id => id !== objectId)
-        })),
+      deleteObject: (objectId) => {
+        const newObjects = get().objects.filter(obj => obj.id !== objectId);
+        const newSelectedObjects = get().selectedObjects.filter(id => id !== objectId);
+        set({ objects: newObjects, selectedObjects: newSelectedObjects });
+        // Add to history
+        const { history, historyIndex } = get();
+        const newHistory = history.slice(0, historyIndex + 1);
+        newHistory.push(newObjects);
+        set({ history: newHistory, historyIndex: newHistory.length - 1 });
+      },
         
-      deleteSelectedObjects: () => 
-        set((state) => ({
-          objects: state.objects.filter(obj => !state.selectedObjects.includes(obj.id)),
-          selectedObjects: []
-        })),
+      deleteSelectedObjects: () => {
+        const { objects, selectedObjects } = get();
+        const newObjects = objects.filter(obj => !selectedObjects.includes(obj.id));
+        set({ objects: newObjects, selectedObjects: [] });
+        // Add to history
+        const { history, historyIndex } = get();
+        const newHistory = history.slice(0, historyIndex + 1);
+        newHistory.push(newObjects);
+        set({ history: newHistory, historyIndex: newHistory.length - 1 });
+      },
 
-      setObjects: (objects) =>
-        set({ objects, selectedObjects: [] }),
+      setObjects: (objects) => {
+        set({ objects, selectedObjects: [] });
+        // Add to history
+        const { history, historyIndex } = get();
+        const newHistory = history.slice(0, historyIndex + 1);
+        newHistory.push(objects);
+        set({ history: newHistory, historyIndex: newHistory.length - 1 });
+      },
 
-      clearObjects: () =>
-        set({ objects: [], selectedObjects: [] }),
+      clearObjects: () => {
+        set({ objects: [], selectedObjects: [] });
+        // Reset history
+        set({ history: [[]], historyIndex: 0 });
+      },
+
+      // Undo/Redo
+      undo: () => {
+        const { history, historyIndex } = get();
+        if (historyIndex > 0) {
+          const newIndex = historyIndex - 1;
+          set({ 
+            objects: history[newIndex], 
+            historyIndex: newIndex,
+            selectedObjects: [] 
+          });
+        }
+      },
+
+      redo: () => {
+        const { history, historyIndex } = get();
+        if (historyIndex < history.length - 1) {
+          const newIndex = historyIndex + 1;
+          set({ 
+            objects: history[newIndex], 
+            historyIndex: newIndex,
+            selectedObjects: [] 
+          });
+        }
+      },
 
       // Selection
       selectObject: (objectId, multi = false) => 
