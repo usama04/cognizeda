@@ -1,191 +1,149 @@
-# EasyEDA Clone - Plan of Action
+# CognizEDA - AI-Powered Electrical Design Platform
 
-## ⚠️ CRITICAL REMINDER FOR AI ASSISTANTS ⚠️
+## Project Vision
+Building an **AI-first electrical design platform** where AI agents (like Cursor, GitHub Copilot) collaboratively design circuits with human engineers. Real-time visual feedback through web interface while agents manipulate designs programmatically.
 
-**CURRENT STATUS: Phase 4 Schematic Editor - FULLY FUNCTIONAL**
+## Core Design Principles
+- 🤖 **Agent-First APIs** - Every operation available programmatically
+- 👁️ **Visual Feedback** - Real-time canvas updates show agent actions
+- 🔄 **Bidirectional Editing** - Agents and humans edit simultaneously  
+- 📦 **KiCad Compatible** - Industry-standard format
+- 🚀 **Real-time Collaboration** - WebSocket for live interaction
 
-**CONFIRMED WORKING:**
-- ✅ Component symbol rendering (resistors show proper zigzag symbols)
-- ✅ Component placement and selection
-- ✅ Multi-file project architecture with project navigation
-- ✅ Component library modal system
-- ✅ Schematic creation and management
-- ✅ Backend API integration
-- ✅ Project management functionality
+## Use Cases
+1. **AI Circuit Assistant** - Generate schematics from natural language
+2. **Real-time Collaboration** - See agent changes instantly
+3. **Context-Aware Suggestions** - Analyze and improve designs
+4. **Automated Validation** - Continuous ERC/DRC checks
+5. **Design Pattern Application** - Apply best practices automatically
 
-**CURRENT FOCUS:** Phase 4 is complete! The schematic editor is fully functional with multi-file project support. Ready for Phase 5: PCB Layout Editor.
+## Agent Tool APIs
 
----
+### Schematic Editor Tools
+**Component Operations**
+- `search_components(query, filters)` - Natural language search
+- `place_component(id, position, rotation)` - Add with intelligent positioning
+- `update_component_properties(ref_des, props)` - Modify values/footprints
+- `find_component_alternatives(id)` - Suggest replacements
+- `analyze_component_usage(ref_des)` - Verify correct usage
 
-## Project Overview
-Building a web-based EDA tool similar to EasyEDA using:
-- Backend: FastAPI + PostgreSQL + AWS S3
-- Frontend: React TypeScript (Vite) + Konva.js + Zustand
-- File Format: KiCad (leveraging open-source formats)
-- Parser: kiutils library for KiCad file handling
+**Connectivity Tools**
+- `create_wire(start, end, waypoints)` - Auto-routing
+- `create_bus(signals, start, end)` - Multi-signal connections
+- `add_net_label(position, text)` - Name critical nets
+- `trace_net(net_name)` - Follow connections
+- `find_unconnected_pins()` - Identify missing connections
 
-## Development Phases
+**Analysis Tools**
+- `identify_circuit_blocks()` - Recognize functional sections
+- `run_erc()` - Electrical rules checking
+- `analyze_power_distribution()` - Verify power integrity
+- `extract_netlist()` - Get connectivity data
+- `estimate_current_draw()` - Power consumption analysis
 
-### Phase 1: Core Backend Infrastructure ✅ [COMPLETED]
-- [x] Basic FastAPI setup
-- [x] PostgreSQL configuration
-- [x] Database models for core entities
-- [x] Database operations layer (ops)
-- [x] Database migrations with Alembic
-- [x] AWS S3 integration for file storage
-- [x] KiCad file handling with kiutils
-- [x] KiCad library loading system
+**Bulk Operations**
+- `create_from_description(text)` - Generate from natural language
+- `apply_design_pattern(pattern, params)` - Use templates
+- `optimize_layout()` - Reorganize for clarity
+- `batch_update(criteria, updates)` - Mass changes
 
-### Phase 2: API Endpoints ✅ [COMPLETED]
-- [x] Project management endpoints
-- [x] Schematic endpoints
-- [x] PCB endpoints
-- [x] Component library endpoints
-- [x] Footprint library endpoints
-- [x] Library management endpoints (Web-optimized)
+### Symbol Editor Tools
+**Creation Tools**
+- `generate_from_datasheet(pdf_url)` - Parse PDFs
+- `create_symbol_outline(shape, dims)` - Draw bodies
+- `add_pins(positions, properties)` - Place pins
+- `import_from_description(text)` - AI generation
 
-### Phase 3: Frontend Canvas Infrastructure ✅ [COMPLETED]
-- [x] Canvas rendering engine setup (Konva-based)
-- [x] Basic drawing tools infrastructure
-- [x] Layers system
-- [x] State management with Zustand
-- [x] Professional EDA-style UI
-- [x] Keyboard shortcuts and interactions
-- [x] API client infrastructure
+**Organization Tools**
+- `arrange_pins_by_function()` - Logical grouping
+- `create_alternate_symbols()` - Multi-unit parts
+- `validate_against_standard()` - Check compliance
+- `optimize_for_readability()` - Clean layout
 
-### Phase 4: Schematic Editor ✅ [COMPLETED - ENHANCED]
-- [x] Component library modal system
-  - [x] Search functionality with backend integration
-  - [x] Real-time filtering and search
-  - [x] Component preview and selection
-  - [x] Modal-based interface with keyboard shortcuts
-  - [x] Library browsing and filtering
-- [x] ✅ Schematic drawing tools (CONFIRMED WORKING)
-  - [x] Wire tool with snap-to-grid and real-time preview
-  - [x] Component placement tool with rotation
-  - [x] Interactive drawing with keyboard controls
-  - [x] Visual feedback and tool previews
-- [x] ✅ Component manipulation (CONFIRMED WORKING)
-  - [x] Move/Rotate operations (R key for rotation)
-  - [x] Property editing panel
-  - [x] ✅ Component symbol rendering (CONFIRMED: resistors show zigzag symbols)
-  - [x] Reference designator generation
-- [x] **ENHANCED: Professional Component and Wire Editing**
-  - [x] **Sequential component numbering** (R1, R2, U1, U2, etc.)
-  - [x] **Professional selection system** with visual feedback
-  - [x] **Component drag and drop** with grid snapping
-  - [x] **Wire selection and movement** capabilities
-  - [x] **Individual wire point editing** for precise routing
-  - [x] **Pin snapping for wire endpoints** with disconnect capability
-  - [x] **Multi-object selection** and movement
-  - [x] **Professional visual indicators** and handles
-- [x] Project navigation and file management
-  - [x] Multi-file project support (schematics and PCBs)
-  - [x] Project file tree with expand/collapse
-  - [x] Schematic creation and management
-  - [x] File switching and navigation
-  - [x] Real-time project updates
-- [x] Canvas integration
-  - [x] Multi-layer rendering system
-  - [x] Tool switching and event handling
-  - [x] Object selection and property editing
-- [x] **Grid availability control** - Grid and drawing tools only available when schematic is active
-- [x] **KiCad Export (June 2025 Fix)**
-  - [x] Proper symbol embedding from database
-  - [x] Symbol ID matching between lib_symbols and components
-  - [x] Post-processing for KiCad compatibility
+### PCB Editor Tools (Future)
+**Placement Tools**
+- `auto_place_components(strategy)` - Intelligent positioning
+- `group_by_function()` - Logical organization
+- `optimize_for_thermal()` - Heat management
+- `maintain_symmetry()` - Aesthetic layouts
 
-**Current Status**: Fully functional schematic editor with complete KiCad export
+**Routing Tools**
+- `auto_route(rules)` - Intelligent traces
+- `route_differential_pairs()` - High-speed signals
+- `add_vias(net, positions)` - Layer transitions
+- `optimize_trace_width(current)` - Current capacity
 
-**Recent Fixes Implemented**:
-- [x] Component rotation/orientation preservation (with 90° frontend correction)
-- [x] Wire export via post-processing (KiCad format)
-- [x] Net label support with tool and export
-- [x] Delete button for schematics with confirmation
-- [ ] Junction testing and validation
+## Agent Integration Requirements
 
-### Phase 5: PCB Layout Editor [NEXT PHASE]
-- [ ] Footprint library modal (similar to component library)
-- [ ] PCB drawing tools and layer management
-- [ ] Footprint placement and routing tools
-- [ ] Design Rules Check (DRC) - basic
-- [ ] 3D viewer (basic)
-- [ ] Manufacturing file generation
+1. **Real-time Feedback**
+   - WebSocket for live updates
+   - Operation queuing and conflict resolution
+   - Visual indicators for agent actions
+   - Undo/redo with attribution
 
-### Phase 6: Advanced Project Features [FUTURE]
-- [x] Project dashboard with CRUD operations
-- [x] Multi-file project workspace with navigation
-- [ ] Tab system for multiple open files
-- [ ] Advanced import/Export functionality
-- [ ] Bill of Materials (BOM) management
-- [ ] Project versioning and collaboration
+2. **Context Awareness**
+   - Project-wide understanding
+   - Design intent preservation
+   - Historical decision tracking
+   - Pattern learning from user actions
 
-### Phase 7: Advanced Features [FUTURE]
-- [ ] Enhanced KiCad Export
-  - [ ] Junction validation and testing
-  - [ ] Text/annotation export
-  - [ ] Hierarchical sheet support
-- [ ] Enhanced symbol rendering (actual KiCad symbol parsing)
-- [ ] Electrical Rules Check (ERC)
-- [ ] Net highlighting and management
-- [ ] Save/Load functionality for schematics
-- [ ] Component creation wizard
-- [ ] Auto-router (basic)
-- [ ] Bill of Materials (BOM) generation
+3. **Safety & Validation**
+   - Pre-flight checks before changes
+   - Continuous validation during edits
+   - Human approval for critical changes
+   - Rollback capabilities
 
-### Phase 8: Performance & Polish [FUTURE]
-- [ ] Optimize canvas rendering
-- [ ] Implement undo/redo system
-- [ ] Advanced keyboard shortcuts
-- [ ] Context menus
-- [ ] Responsive design improvements
+4. **Performance**
+   - Batch operation support
+   - Incremental updates
+   - Caching for repeated operations
+   - Rate limiting per agent
 
-## 🎆 CURRENT STATUS: PHASE 4 COMPLETE
+## Development Roadmap
 
-**✅ COMPLETED PHASES:**
-- **Phase 1**: Backend Infrastructure (🚀 FastAPI + PostgreSQL + AWS S3)
-- **Phase 2**: API Endpoints (🚀 Full CRUD for all entities)  
-- **Phase 3**: Frontend Canvas Infrastructure (🚀 React + Konva.js + Zustand)
-- **Phase 4**: Schematic Editor (🚀 Complete with multi-file project support)
+### ✅ Phase 1-4: Foundation [COMPLETED]
+- Backend infrastructure (FastAPI, PostgreSQL, S3)
+- API endpoints for all entities
+- Frontend canvas with Konva.js
+- Schematic editor with full functionality
 
-**🚀 READY FOR NEXT PHASE:**
-- **Phase 5**: PCB Layout Editor
+### 🚧 Phase 4.1: Symbol Editor [IN PROGRESS]
+- [x] Symbol generation API endpoint
+- [x] Canvas to KiCad conversion
+- [ ] Symbol editor UI (like schematic editor)
+- [ ] Drawing tools for symbols
+- [ ] Pin placement and configuration
+- [ ] KiCad .kicad_sym format support
+- [ ] Symbol library management
 
-**Key Achievements in Phase 4:**
-- Multi-file project architecture (projects can contain multiple schematics and PCBs)
-- Project navigation panel with file tree and real-time updates
-- Component library modal system with advanced search and filtering
-- Professional schematic drawing tools (wire, component, selection)
-- Component symbol rendering with IEEE electrical standards
-- Pin-to-wire snapping for electrical connectivity
-- Schematic creation and management within projects
-- Three-panel professional EDA layout
-- **Smart UI state management** - Grid and drawing tools contextually available only when schematic is active
+### 📋 Phase 5: Agent Integration Foundation
+- [ ] WebSocket infrastructure
+- [ ] Agent-specific APIs
+- [ ] Authentication & authorization
+- [ ] Operation history and rollback
 
-## Technical Architecture
+### 📋 Phase 6: Agent Intelligence APIs
+- [ ] Circuit pattern recognition
+- [ ] Connection intelligence
+- [ ] Real-time validation engine
+- [ ] BOM automation
 
-### Frontend Stack:
-- **React 18** + TypeScript for UI components
-- **Vite** for fast development and building
-- **Konva.js** for high-performance 2D canvas rendering
-- **Zustand** for lightweight state management
-- **Tailwind CSS** for professional styling
-- **Axios** for API communication
+### 📋 Phase 7: PCB Editor with Agent Support
+- [ ] PCB canvas implementation
+- [ ] Agent-assisted placement
+- [ ] Intelligent routing
+- [ ] Real-time DRC
+- [ ] 3D visualization
 
-### Backend Stack:
-- **FastAPI** with async support
-- **PostgreSQL** for data persistence
-- **AWS S3** for file storage
-- **kiutils** for KiCad file parsing
-- **SQLAlchemy** with async operations
+### 📋 Phase 8: Agent SDKs & Documentation
+- [ ] Python SDK for agents
+- [ ] TypeScript SDK
+- [ ] Agent marketplace
+- [ ] Testing framework
 
-### Key Benefits Achieved:
-1. **High Performance**: Konva.js provides smooth canvas operations with complex drawings
-2. **Type Safety**: Full TypeScript coverage prevents runtime errors
-3. **Professional UI**: EDA-style interface with proper tool feedback and standards
-4. **Scalable Architecture**: Clean separation of concerns and modular design
-5. **Real-time Feedback**: All tools provide immediate visual feedback and validation
-6. **Multi-File Support**: Projects behave like professional EDA tools (KiCad, Altium)
-7. **Backend Integration**: Full API integration for component management and persistence
+## Technology Stack
 
- 
+**Frontend**: React 18, TypeScript, Vite, Konva.js, Zustand, Tailwind CSS  
+**Backend**: FastAPI, PostgreSQL, AWS S3, kiutils, SQLAlchemy (async)  
+**Format**: KiCad open standard for compatibility  
+**Agent**: WebSocket, batch APIs, operation history

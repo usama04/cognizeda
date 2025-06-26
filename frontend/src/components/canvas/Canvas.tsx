@@ -11,6 +11,12 @@ import { WireRenderer, useWireTool } from '../tools/WireTool';
 import { ComponentRenderer, useComponentTool } from '../tools/ComponentTool';
 import { useSelectionTool, SelectionIndicators } from '../tools/SelectionTool';
 import { NetLabelRenderer, useNetLabelTool } from '../tools/NetLabelTool';
+import { RectangleRenderer, useRectangleTool } from '../tools/RectangleTool';
+import { PinRenderer, usePinTool } from '../tools/PinTool';
+import { CircleRenderer, useCircleTool } from '../tools/CircleTool';
+import { ArcRenderer, useArcTool } from '../tools/ArcTool';
+import { PolylineRenderer, usePolylineTool } from '../tools/PolylineTool';
+import { TextRenderer, useTextTool } from '../tools/TextTool';
 import { schematicApi } from '../../api/services';
 
 interface CanvasProps {
@@ -21,6 +27,9 @@ interface CanvasProps {
   currentSchematic?: SchematicResponse | null;
   project?: ProjectResponse | null;
   onComponentDoubleClick?: (componentId: string) => void;
+  isSymbolEditor?: boolean;
+  hasActiveSymbol?: boolean;
+  currentSymbol?: ComponentResponse | null;
 }
 
 export const Canvas: React.FC<CanvasProps> = ({ 
@@ -30,7 +39,10 @@ export const Canvas: React.FC<CanvasProps> = ({
   hasActiveSchematic = false,
   currentSchematic,
   project,
-  onComponentDoubleClick
+  onComponentDoubleClick,
+  isSymbolEditor = false,
+  hasActiveSymbol = false,
+  currentSymbol
 }) => {
   const stageRef = useRef<any>(null);
   const [isPanning, setIsPanning] = useState(false);
@@ -51,16 +63,16 @@ export const Canvas: React.FC<CanvasProps> = ({
     selectObject,
   } = useCanvasStore();
 
-  // Initialize tools
+  // Initialize tools - disable some tools in symbol editor
   const wireTool = useWireTool({
-    isActive: mode === CanvasMode.WIRE,
+    isActive: mode === CanvasMode.WIRE && !isSymbolEditor,
     onWireComplete: (points) => {
       console.log('Wire completed:', points);
     }
   });
   
   const componentTool = useComponentTool({
-    isActive: mode === CanvasMode.COMPONENT,
+    isActive: mode === CanvasMode.COMPONENT && !isSymbolEditor,
     selectedComponent,
     onComponentPlace: (component, position) => {
       console.log('Component placed:', component.name, 'at', position);
@@ -72,10 +84,35 @@ export const Canvas: React.FC<CanvasProps> = ({
   });
   
   const netLabelTool = useNetLabelTool({
-    isActive: mode === CanvasMode.NET_LABEL,
+    isActive: mode === CanvasMode.NET_LABEL && !isSymbolEditor,
     onLabelComplete: (label, position) => {
       console.log('Net label placed:', label, 'at', position);
     }
+  });
+  
+  const rectangleTool = useRectangleTool({
+    isActive: mode === CanvasMode.RECTANGLE && isSymbolEditor,
+  });
+  
+  const pinTool = usePinTool({
+    isActive: mode === CanvasMode.PIN && isSymbolEditor,
+  });
+  
+  const circleTool = useCircleTool({
+    isActive: mode === CanvasMode.CIRCLE && isSymbolEditor,
+  });
+  
+  const arcTool = useArcTool({
+    isActive: mode === CanvasMode.ARC && isSymbolEditor,
+  });
+  
+  const polylineTool = usePolylineTool({
+    isActive: mode === CanvasMode.POLYLINE && isSymbolEditor,
+  });
+  
+  const textTool = useTextTool({
+    isActive: mode === CanvasMode.TEXT && isSymbolEditor,
+    isSymbolEditor: true,
   });
 
   // Handle wheel event for zooming
@@ -136,6 +173,36 @@ export const Canvas: React.FC<CanvasProps> = ({
       return;
     }
     
+    if (mode === CanvasMode.RECTANGLE) {
+      rectangleTool.handleMouseDown(event);
+      return;
+    }
+    
+    if (mode === CanvasMode.PIN) {
+      pinTool.handleMouseDown(event);
+      return;
+    }
+    
+    if (mode === CanvasMode.CIRCLE) {
+      circleTool.handleMouseDown(event);
+      return;
+    }
+    
+    if (mode === CanvasMode.ARC) {
+      arcTool.handleMouseDown(event);
+      return;
+    }
+    
+    if (mode === CanvasMode.POLYLINE) {
+      polylineTool.handleMouseDown(event);
+      return;
+    }
+    
+    if (mode === CanvasMode.TEXT && isSymbolEditor) {
+      textTool.handleMouseDown(event);
+      return;
+    }
+    
     // Handle panning
     if (mode === CanvasMode.PAN || (event.evt.button === 1) || (event.evt.button === 0 && event.evt.altKey)) {
       setIsPanning(true);
@@ -180,6 +247,30 @@ export const Canvas: React.FC<CanvasProps> = ({
       netLabelTool.handleMouseMove(e);
     }
     
+    if (mode === CanvasMode.RECTANGLE) {
+      rectangleTool.handleMouseMove(e);
+    }
+    
+    if (mode === CanvasMode.PIN) {
+      pinTool.handleMouseMove(e);
+    }
+    
+    if (mode === CanvasMode.CIRCLE) {
+      circleTool.handleMouseMove(e);
+    }
+    
+    if (mode === CanvasMode.ARC) {
+      arcTool.handleMouseMove(e);
+    }
+    
+    if (mode === CanvasMode.POLYLINE) {
+      polylineTool.handleMouseMove(e);
+    }
+    
+    if (mode === CanvasMode.TEXT && isSymbolEditor) {
+      textTool.handleMouseMove(e);
+    }
+    
     // Handle panning
     if (!isPanning) return;
 
@@ -209,6 +300,18 @@ export const Canvas: React.FC<CanvasProps> = ({
     
     if (mode === CanvasMode.SELECT) {
       selectionTool.handleMouseUp();
+    }
+    
+    if (mode === CanvasMode.RECTANGLE) {
+      rectangleTool.handleMouseUp();
+    }
+    
+    if (mode === CanvasMode.CIRCLE) {
+      circleTool.handleMouseUp();
+    }
+    
+    if (mode === CanvasMode.ARC) {
+      arcTool.handleMouseUp();
     }
     
     setIsPanning(false);
@@ -284,6 +387,16 @@ export const Canvas: React.FC<CanvasProps> = ({
         e.preventDefault();
         useCanvasStore.getState().selectAll();
       }
+      // Handle Undo
+      else if (e.ctrlKey && e.key === 'z') {
+        e.preventDefault();
+        useCanvasStore.getState().undo();
+      }
+      // Handle Redo
+      else if (e.ctrlKey && (e.key === 'y' || (e.shiftKey && e.key === 'z'))) {
+        e.preventDefault();
+        useCanvasStore.getState().redo();
+      }
       // Handle Arrow Key Movement
       else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
         if (selectedObjects.length > 0) {
@@ -349,19 +462,97 @@ export const Canvas: React.FC<CanvasProps> = ({
           console.log(`Moved ${selectedObjects.length} object(s) by (${deltaX}, ${deltaY})`);
         }
       }
-      // Handle Component Rotation with Space key
+      // Handle tool switching shortcuts
+      else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        let modeChanged = false;
+        
+        if (e.key.toLowerCase() === 'v') {
+          useCanvasStore.getState().setMode(CanvasMode.SELECT);
+          modeChanged = true;
+        } else if (e.key.toLowerCase() === 'h') {
+          useCanvasStore.getState().setMode(CanvasMode.PAN);
+          modeChanged = true;
+        } else if (isSymbolEditor) {
+          // Symbol editor shortcuts
+          if (e.key.toLowerCase() === 'p') {
+            useCanvasStore.getState().setMode(CanvasMode.PIN);
+            modeChanged = true;
+          } else if (e.key.toLowerCase() === 't') {
+            useCanvasStore.getState().setMode(CanvasMode.TEXT);
+            modeChanged = true;
+          } else if (e.key.toLowerCase() === 'r') {
+            useCanvasStore.getState().setMode(CanvasMode.RECTANGLE);
+            modeChanged = true;
+          } else if (e.key.toLowerCase() === 'c') {
+            useCanvasStore.getState().setMode(CanvasMode.CIRCLE);
+            modeChanged = true;
+          } else if (e.key.toLowerCase() === 'a') {
+            useCanvasStore.getState().setMode(CanvasMode.ARC);
+            modeChanged = true;
+          } else if (e.key.toLowerCase() === 'l') {
+            useCanvasStore.getState().setMode(CanvasMode.POLYLINE);
+            modeChanged = true;
+          }
+        } else {
+          // Schematic editor shortcuts
+          if (e.key.toLowerCase() === 'w') {
+            useCanvasStore.getState().setMode(CanvasMode.WIRE);
+            modeChanged = true;
+          } else if (e.key.toLowerCase() === 'c') {
+            useCanvasStore.getState().setMode(CanvasMode.COMPONENT);
+            modeChanged = true;
+          } else if (e.key.toLowerCase() === 't') {
+            useCanvasStore.getState().setMode(CanvasMode.TEXT);
+            modeChanged = true;
+          } else if (e.key.toLowerCase() === 'l') {
+            useCanvasStore.getState().setMode(CanvasMode.NET_LABEL);
+            modeChanged = true;
+          } else if (e.key.toLowerCase() === 'm') {
+            useCanvasStore.getState().setMode(CanvasMode.MEASURE);
+            modeChanged = true;
+          }
+        }
+        
+        if (modeChanged) {
+          e.preventDefault();
+          return;
+        }
+      }
+      // Handle Component/Object Rotation with Space key
       else if (e.key === ' ' || e.key === 'Spacebar') {
         if (selectedObjects.length > 0 && mode === CanvasMode.SELECT) {
           e.preventDefault();
           
-          // Only rotate components (not wires)
+          // Rotate components and symbol editor objects (not wires)
           const { objects, updateObject } = useCanvasStore.getState();
           let rotatedCount = 0;
           
           selectedObjects.forEach(objectId => {
             const obj = objects.find(o => o.id === objectId);
-            if (obj && obj.type === 'component') {
-              // Rotate by 90 degrees (components typically rotate in 90-degree increments)
+            // Allow rotation for components and all symbol editor objects except polylines
+            const rotatableTypes = ['component', 'pin', 'rectangle', 'circle', 'arc', 'text'];
+            // Handle pin rotation specifically
+            if (obj && obj.type === 'pin') {
+              // For pins, we need to update the rotation AND the pin orientation
+              const currentRotation = obj.rotation || 0;
+              const newRotation = (currentRotation + 90) % 360;
+              
+              // Also update the pin's visual orientation
+              const currentOrientation = obj.properties?.orientation || 0;
+              const newOrientation = (currentOrientation + 90) % 360;
+              
+              updateObject(objectId, {
+                rotation: newRotation,
+                properties: {
+                  ...obj.properties,
+                  orientation: newOrientation
+                }
+              });
+              
+              rotatedCount++;
+              console.log(`Rotated pin ${objectId} to ${newRotation} degrees`);
+            } else if (obj && rotatableTypes.includes(obj.type)) {
+              // Rotate by 90 degrees
               const currentRotation = obj.rotation || 0;
               const newRotation = (currentRotation + 90) % 360;
               
@@ -374,7 +565,7 @@ export const Canvas: React.FC<CanvasProps> = ({
           });
           
           if (rotatedCount > 0) {
-            console.log(`Rotated ${rotatedCount} component(s) by 90 degrees`);
+            console.log(`Rotated ${rotatedCount} object(s) by 90 degrees`);
           }
         }
       }
@@ -407,6 +598,8 @@ export const Canvas: React.FC<CanvasProps> = ({
         onDblClick={(e) => {
           if (mode === CanvasMode.WIRE) {
             wireTool.handleStageDoubleClick();
+          } else if (mode === CanvasMode.POLYLINE && polylineTool.isDrawing) {
+            polylineTool.handleDoubleClick();
           }
         }}
       >
@@ -419,20 +612,20 @@ export const Canvas: React.FC<CanvasProps> = ({
             height={height / zoom}
             fill="#f8f9fa"
           />
-          {/* Only render grid when a schematic is active - inside page boundaries */}
-          {hasActiveSchematic && currentSchematic && (
+          {/* Only render grid when a schematic or symbol is active */}
+          {((hasActiveSchematic && currentSchematic) || (hasActiveSymbol && currentSymbol)) && (
             <Grid
               width={width / zoom}
               height={height / zoom}
               config={gridConfig}
               scale={1}
-              pageSize={currentSchematic.page_size || 'A4'}
-              orientation={currentSchematic.orientation || 'landscape'}
+              pageSize={isSymbolEditor ? 'A4' : (currentSchematic?.page_size || 'A4')}
+              orientation={isSymbolEditor ? 'portrait' : (currentSchematic?.orientation || 'landscape')}
             />
           )}
           
-          {/* Render page border when schematic is active */}
-          {hasActiveSchematic && currentSchematic && (
+          {/* Render page border when schematic is active - not for symbol editor */}
+          {hasActiveSchematic && currentSchematic && !isSymbolEditor && (
             <PageBorder
               pageSize={currentSchematic.page_size || 'A4'}
               orientation={currentSchematic.orientation || 'landscape'}
@@ -440,8 +633,8 @@ export const Canvas: React.FC<CanvasProps> = ({
             />
           )}
           
-          {/* Render title block when schematic is active */}
-          {hasActiveSchematic && currentSchematic && (
+          {/* Render title block when schematic is active - not for symbol editor */}
+          {hasActiveSchematic && currentSchematic && !isSymbolEditor && (
             <SchematicTitleBlock
               pageSize={currentSchematic.page_size || 'A4'}
               orientation={currentSchematic.orientation || 'landscape'}
@@ -462,63 +655,177 @@ export const Canvas: React.FC<CanvasProps> = ({
 
         {/* Objects layer */}
         <Layer>
-          {/* Render components */}
-          <ComponentRenderer 
-            components={objects}
-            onComponentSelect={(id, event) => {
-              // Handle component selection directly when in SELECT mode
-              if (mode === CanvasMode.SELECT) {
-                const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
-                
-                // Select the component if not already selected
-                if (!selectedObjects.includes(id)) {
-                  selectObject(id, isMultiSelect);
+          {/* Render rectangles (for symbol editor) */}
+          {isSymbolEditor && (
+            <RectangleRenderer
+              rectangles={objects}
+              onRectangleSelect={(id, event) => {
+                if (mode === CanvasMode.SELECT) {
+                  const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                  
+                  if (!selectedObjects.includes(id)) {
+                    selectObject(id, isMultiSelect);
+                  }
+                  
+                  selectionTool.handleComponentClick(id, event);
                 }
-                
-                // Start drag preparation
-                selectionTool.handleComponentClick(id, event);
-              }
-            }}
-            onComponentDoubleClick={onComponentDoubleClick}
-          />
+              }}
+            />
+          )}
+          
+          {/* Render pins (for symbol editor) */}
+          {isSymbolEditor && (
+            <PinRenderer
+              pins={objects}
+              onPinSelect={(id, event) => {
+                if (mode === CanvasMode.SELECT) {
+                  const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                  
+                  if (!selectedObjects.includes(id)) {
+                    selectObject(id, isMultiSelect);
+                  }
+                  
+                  selectionTool.handleComponentClick(id, event);
+                }
+              }}
+            />
+          )}
+          
+          {/* Render circles (for symbol editor) */}
+          {isSymbolEditor && (
+            <CircleRenderer
+              circles={objects}
+              onCircleSelect={(id, event) => {
+                if (mode === CanvasMode.SELECT) {
+                  const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                  
+                  if (!selectedObjects.includes(id)) {
+                    selectObject(id, isMultiSelect);
+                  }
+                  
+                  selectionTool.handleComponentClick(id, event);
+                }
+              }}
+            />
+          )}
+          
+          {/* Render arcs (for symbol editor) */}
+          {isSymbolEditor && (
+            <ArcRenderer
+              arcs={objects}
+              onArcSelect={(id, event) => {
+                if (mode === CanvasMode.SELECT) {
+                  const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                  
+                  if (!selectedObjects.includes(id)) {
+                    selectObject(id, isMultiSelect);
+                  }
+                  
+                  selectionTool.handleComponentClick(id, event);
+                }
+              }}
+            />
+          )}
+          
+          {/* Render polylines (for symbol editor) */}
+          {isSymbolEditor && (
+            <PolylineRenderer
+              polylines={objects}
+              onPolylineSelect={(id, event) => {
+                if (mode === CanvasMode.SELECT) {
+                  const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                  
+                  if (!selectedObjects.includes(id)) {
+                    selectObject(id, isMultiSelect);
+                  }
+                  
+                  selectionTool.handleComponentClick(id, event);
+                }
+              }}
+            />
+          )}
+          
+          {/* Render text (for symbol editor) */}
+          {isSymbolEditor && (
+            <TextRenderer
+              texts={objects}
+              onTextSelect={(id, event) => {
+                if (mode === CanvasMode.SELECT) {
+                  const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                  
+                  if (!selectedObjects.includes(id)) {
+                    selectObject(id, isMultiSelect);
+                  }
+                  
+                  selectionTool.handleComponentClick(id, event);
+                }
+              }}
+            />
+          )}
+          
+          {/* Render components */}
+          {!isSymbolEditor && (
+            <ComponentRenderer 
+              components={objects}
+              onComponentSelect={(id, event) => {
+                // Handle component selection directly when in SELECT mode
+                if (mode === CanvasMode.SELECT) {
+                  const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                  
+                  // Select the component if not already selected
+                  if (!selectedObjects.includes(id)) {
+                    selectObject(id, isMultiSelect);
+                  }
+                  
+                  // Start drag preparation
+                  selectionTool.handleComponentClick(id, event);
+                }
+              }}
+              onComponentDoubleClick={onComponentDoubleClick}
+            />
+          )}
           
           {/* Render wires */}
-          <WireRenderer 
-            wires={objects}
-            onWireSelect={(id, event) => {
-              // Handle wire selection directly when in SELECT mode
-              if (mode === CanvasMode.SELECT) {
-                const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
-                
-                // Select the wire if not already selected
-                if (!selectedObjects.includes(id)) {
-                  selectObject(id, isMultiSelect);
+          {!isSymbolEditor && (
+            <WireRenderer 
+              wires={objects}
+              onWireSelect={(id, event) => {
+                // Handle wire selection directly when in SELECT mode
+                if (mode === CanvasMode.SELECT) {
+                  const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                  
+                  // Select the wire if not already selected
+                  if (!selectedObjects.includes(id)) {
+                    selectObject(id, isMultiSelect);
+                  }
+                  
+                  // Start drag preparation
+                  selectionTool.handleComponentClick(id, event);
                 }
-                
-                // Start drag preparation
-                selectionTool.handleComponentClick(id, event);
-              }
-            }}
-          />
+              }}
+            />
+          )}
           
           {/* Render net labels */}
-          <NetLabelRenderer
-            labels={objects}
-            onLabelSelect={(id, event) => {
-              // Handle label selection directly when in SELECT mode
-              if (mode === CanvasMode.SELECT) {
-                const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
-                
-                // Select the label if not already selected
-                if (!selectedObjects.includes(id)) {
-                  selectObject(id, isMultiSelect);
+          {!isSymbolEditor && (
+            <NetLabelRenderer
+              labels={objects}
+              onLabelSelect={(id, event) => {
+                // Handle label selection directly when in SELECT mode
+                if (mode === CanvasMode.SELECT) {
+                  const isMultiSelect = event.evt.ctrlKey || event.evt.metaKey;
+                  
+                  // Select the label if not already selected
+                  if (!selectedObjects.includes(id)) {
+                    selectObject(id, isMultiSelect);
+                  }
+                  
+                  // Start drag preparation
+                  selectionTool.handleComponentClick(id, event);
                 }
-                
-                // Start drag preparation
-                selectionTool.handleComponentClick(id, event);
-              }
-            }}
-          />
+              }}
+            />
+          )}
         </Layer>
 
         {/* Overlay layer for temporary objects like selection box and tool previews */}
@@ -531,6 +838,24 @@ export const Canvas: React.FC<CanvasProps> = ({
           
           {/* Net label tool preview */}
           {netLabelTool.renderLabelPreview()}
+          
+          {/* Rectangle tool preview */}
+          {rectangleTool.renderPreview()}
+          
+          {/* Pin tool preview */}
+          {pinTool.renderPreview()}
+          
+          {/* Circle tool preview */}
+          {circleTool.renderPreview()}
+          
+          {/* Arc tool preview */}
+          {arcTool.renderPreview()}
+          
+          {/* Polyline tool preview */}
+          {polylineTool.renderPreview()}
+          
+          {/* Text tool preview */}
+          {textTool.renderPreview()}
           
           {/* Selection indicators */}
           <SelectionIndicators 
@@ -551,7 +876,7 @@ export const Canvas: React.FC<CanvasProps> = ({
         <span>Zoom: {Math.round(zoom * 100)}%</span>
         <span className="ml-4">Mode: {mode}</span>
         <span className="ml-4">Cursor: {Math.round(cursorPosition.x)}, {Math.round(cursorPosition.y)}</span>
-        {hasActiveSchematic && (
+        {(hasActiveSchematic || hasActiveSymbol) && (
           <span className="ml-4">Grid: {gridConfig.visible ? 'On' : 'Off'}</span>
         )}
         {selectedObjects.length > 0 && (
@@ -559,24 +884,24 @@ export const Canvas: React.FC<CanvasProps> = ({
         )}
       </div>
       
-      {/* Schematic status message */}
-      {!hasActiveSchematic && (
+      {/* Status message */}
+      {!hasActiveSchematic && !hasActiveSymbol && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center text-gray-500">
             <div className="text-6xl mb-4 opacity-50">
-              📐
+              {isSymbolEditor ? '⚡' : '📐'}
             </div>
-            <h2 className="text-xl font-medium mb-2">No Schematic Active</h2>
+            <h2 className="text-xl font-medium mb-2">No {isSymbolEditor ? 'Symbol' : 'Schematic'} Active</h2>
             <p className="text-sm max-w-md">
-              Create a new schematic or open an existing one from the project navigation panel to start drawing.
-              The grid and drawing tools will become available once a schematic is active.
+              Create a new {isSymbolEditor ? 'symbol' : 'schematic'} or open an existing one from the {isSymbolEditor ? 'library' : 'project navigation'} panel to start drawing.
+              The grid and drawing tools will become available once a {isSymbolEditor ? 'symbol' : 'schematic'} is active.
             </p>
           </div>
         </div>
       )}
       
       {/* Wire drawing instructions */}
-      {mode === CanvasMode.WIRE && wireTool.isDrawing && hasActiveSchematic && (
+      {mode === CanvasMode.WIRE && wireTool.isDrawing && hasActiveSchematic && !isSymbolEditor && (
         <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-blue-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm">
           Click to add points • Double-click or press Enter to complete wire • Press Escape to cancel
         </div>
@@ -586,6 +911,20 @@ export const Canvas: React.FC<CanvasProps> = ({
       {selectedObjects.length > 0 && mode === CanvasMode.SELECT && (
         <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm">
           Use arrow keys to move • Press Space to rotate components • Hold Shift for fine movement • Hold Ctrl for large steps
+        </div>
+      )}
+      
+      {/* Arc drawing instructions */}
+      {mode === CanvasMode.ARC && isSymbolEditor && (
+        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-blue-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm">
+          Click to set center • Click to set radius • Click to set end angle • Press Escape to cancel
+        </div>
+      )}
+      
+      {/* Polyline drawing instructions */}
+      {mode === CanvasMode.POLYLINE && polylineTool.isDrawing && isSymbolEditor && (
+        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-blue-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm">
+          Click to add points • Double-click or press Enter to complete • Press Escape to cancel
         </div>
       )}
     </div>

@@ -9,16 +9,17 @@ import { ComponentPropertiesModal } from './modals/ComponentPropertiesModal';
 import type { ComponentResponse, ProjectResponse, SchematicResponse } from '../types/api';
 import { useCanvasStore } from '../stores/canvasStore';
 import { CanvasMode, type CanvasObject } from '../types/canvas';
-import { ArrowLeft, Save, Download } from 'lucide-react';
+import { ArrowLeft, Save, Download, Zap } from 'lucide-react';
 import { useAutosave } from '../hooks/useAutosave';
 import { schematicApi } from '../api/services';
 
 interface SchematicEditorProps {
   project?: ProjectResponse;
   onBackToDashboard?: () => void;
+  onSwitchToSymbolEditor?: () => void;
 }
 
-export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBackToDashboard }) => {
+export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBackToDashboard, onSwitchToSymbolEditor }) => {
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   const [selectedComponent, setSelectedComponent] = useState<ComponentResponse | null>(null);
   const [currentSchematic, setCurrentSchematic] = useState<SchematicResponse | null>(null);
@@ -147,6 +148,16 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBac
               <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
                 {project.status}
               </span>
+              {onSwitchToSymbolEditor && (
+                <button
+                  onClick={onSwitchToSymbolEditor}
+                  className="flex items-center px-3 py-1 text-sm bg-yellow-100 text-yellow-700 hover:bg-yellow-200 rounded transition-colors"
+                  title="Open Symbol Editor"
+                >
+                  <Zap className="w-3 h-3 mr-1" />
+                  Symbol Editor
+                </button>
+              )}
               {currentSchematic && (
                 <>
                   <button

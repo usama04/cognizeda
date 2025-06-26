@@ -25,6 +25,7 @@ export const useSelectionTool = ({ isActive }: SelectionToolProps) => {
   const [selectionBox, setSelectionBox] = useState<{ start: Point; end: Point } | null>(null);
   const [nearbyPin, setNearbyPin] = useState<{position: Point, componentId: string, pinNumber: string} | null>(null);
   const lastPointerPosition = useRef<Point | null>(null);
+  const [isMouseDown, setIsMouseDown] = useState(false);
 
   const { 
     objects, 
@@ -195,10 +196,10 @@ export const useSelectionTool = ({ isActive }: SelectionToolProps) => {
       }
     }
 
-    // Regular object dragging
-    setIsDragging(true);
+    // Regular object dragging - prepare but don't start dragging yet
     setDragMode('object');
     setDragStart(worldPosition);
+    setIsMouseDown(true);
     
     // Get fresh state to account for any recent selections
     const currentStore = useCanvasStore.getState();
@@ -217,7 +218,7 @@ export const useSelectionTool = ({ isActive }: SelectionToolProps) => {
     setDraggedObjectIds(objectsToDrag);
     lastPointerPosition.current = worldPosition;
     
-    console.log('Starting object drag with objects:', objectsToDrag);
+    console.log('Prepared for object drag with objects:', objectsToDrag);
   }, [isActive, objects, getWirePointAt, selectedObjects]);
 
   // Handle mouse down for selection box (empty space clicks)
@@ -253,6 +254,58 @@ export const useSelectionTool = ({ isActive }: SelectionToolProps) => {
     }
   }, [isActive, deselectAll]);
 
+  // Handle mouse up
+  const handleMouseUp = useCallback(() => {
+    if (!isActive) return;
+
+    console.log('Mouse up - isDragging:', isDragging, 'dragMode:', dragMode);
+
+    if (dragMode === 'selection-box' && selectionBox) {
+      // Complete selection box - select objects within the box
+      const { start, end } = selectionBox;
+      const minX = Math.min(start.x, end.x);
+      const maxX = Math.max(start.x, end.x);
+      const minY = Math.min(start.y, end.y);
+      const maxY = Math.max(start.y, end.y);
+
+      // Find objects within selection box
+      const objectsInBox = objects.filter(obj => {
+        if (obj.type === 'wire' && obj.points) {
+          // For wires, check if any point is within the selection box
+          return obj.points.some(point => 
+            point.x >= minX && point.x <= maxX && 
+            point.y >= minY && point.y <= maxY
+          );
+        } else {
+          // For components, check if the center point is within the selection box
+          return obj.x >= minX && obj.x <= maxX && 
+                 obj.y >= minY && obj.y <= maxY;
+        }
+      });
+
+      // Select them
+      objectsInBox.forEach(obj => {
+        selectObject(obj.id, true);
+      });
+
+      setSelectionBox(null);
+    }
+
+    // End all dragging operations
+    if (isDragging) {
+      console.log('Ending drag operation');
+    }
+    
+    setIsDragging(false);
+    setIsMouseDown(false);
+    setDragMode('object');
+    setDragStart(null);
+    setDraggedObjectIds([]);
+    setWirePointDrag(null);
+    setNearbyPin(null);
+    lastPointerPosition.current = null;
+  }, [isActive, dragMode, selectionBox, objects, selectObject, isDragging]);
+
   // Handle mouse move for drag and selection box
   const handleMouseMove = useCallback((e: Konva.KonvaEventObject<MouseEvent>) => {
     if (!isActive) return;
@@ -267,13 +320,16 @@ export const useSelectionTool = ({ isActive }: SelectionToolProps) => {
     transform.invert();
     const worldPosition = transform.point(pointerPosition);
 
-    if (dragMode === 'selection-box' && selectionBox) {
+    // Check if mouse button is actually down
+    const isLeftMouseDown = e.evt.buttons === 1;
+
+    if (dragMode === 'selection-box' && selectionBox && isLeftMouseDown) {
       // Update selection box
       setSelectionBox(prev => prev ? {
         ...prev,
         end: worldPosition
       } : null);
-    } else if (dragMode === 'wire-point' && isDragging && wirePointDrag && lastPointerPosition.current) {
+    } else if (dragMode === 'wire-point' && isDragging && wirePointDrag && lastPointerPosition.current && isLeftMouseDown) {
       // Move individual wire point
       const wire = objects.find(obj => obj.id === wirePointDrag.wireId);
       if (wire && wire.points) {
@@ -293,7 +349,23 @@ export const useSelectionTool = ({ isActive }: SelectionToolProps) => {
           y: newPoints[0].y
         });
       }
-    } else if (dragMode === 'object' && isDragging && lastPointerPosition.current && draggedObjectIds.length > 0) {
+    } else if (dragMode === 'object' && isMouseDown && dragStart && lastPointerPosition.current && draggedObjectIds.length > 0 && isLeftMouseDown) {
+      // Start dragging if we haven't already
+      if (!isDragging) {
+        const moveThreshold = 3; // pixels
+        const distance = Math.sqrt(
+          Math.pow(worldPosition.x - dragStart.x, 2) + 
+          Math.pow(worldPosition.y - dragStart.y, 2)
+        );
+        
+        if (distance > moveThreshold) {
+          setIsDragging(true);
+          console.log('Starting object drag');
+        } else {
+          return; // Don't move until threshold is exceeded
+        }
+      }
+      
       // Drag entire objects
       const deltaX = worldPosition.x - lastPointerPosition.current.x;
       const deltaY = worldPosition.y - lastPointerPosition.current.y;
@@ -342,59 +414,12 @@ export const useSelectionTool = ({ isActive }: SelectionToolProps) => {
       });
 
       lastPointerPosition.current = worldPosition;
+    } else if (!isLeftMouseDown && (isDragging || isMouseDown)) {
+      // Mouse button was released but we didn't get mouseup event
+      // This can happen when mouse leaves the canvas
+      handleMouseUp();
     }
-  }, [isActive, dragMode, selectionBox, isDragging, wirePointDrag, draggedObjectIds, objects, updateObject, snapToGrid, snapPoint]);
-
-  // Handle mouse up
-  const handleMouseUp = useCallback(() => {
-    if (!isActive) return;
-
-    console.log('Mouse up - isDragging:', isDragging, 'dragMode:', dragMode);
-
-    if (dragMode === 'selection-box' && selectionBox) {
-      // Complete selection box - select objects within the box
-      const { start, end } = selectionBox;
-      const minX = Math.min(start.x, end.x);
-      const maxX = Math.max(start.x, end.x);
-      const minY = Math.min(start.y, end.y);
-      const maxY = Math.max(start.y, end.y);
-
-      // Find objects within selection box
-      const objectsInBox = objects.filter(obj => {
-        if (obj.type === 'wire' && obj.points) {
-          // For wires, check if any point is within the selection box
-          return obj.points.some(point => 
-            point.x >= minX && point.x <= maxX && 
-            point.y >= minY && point.y <= maxY
-          );
-        } else {
-          // For components, check if the center point is within the selection box
-          return obj.x >= minX && obj.x <= maxX && 
-                 obj.y >= minY && obj.y <= maxY;
-        }
-      });
-
-      // Select them
-      objectsInBox.forEach(obj => {
-        selectObject(obj.id, true);
-      });
-
-      setSelectionBox(null);
-    }
-
-    // End all dragging operations
-    if (isDragging) {
-      console.log('Ending drag operation');
-    }
-    
-    setIsDragging(false);
-    setDragMode('object');
-    setDragStart(null);
-    setDraggedObjectIds([]);
-    setWirePointDrag(null);
-    setNearbyPin(null);
-    lastPointerPosition.current = null;
-  }, [isActive, dragMode, selectionBox, objects, selectObject, isDragging]);
+  }, [isActive, dragMode, selectionBox, isDragging, wirePointDrag, draggedObjectIds, objects, updateObject, snapToGrid, snapPoint, isMouseDown, dragStart, handleMouseUp]);
 
   // Render selection box
   const renderSelectionBox = () => {
