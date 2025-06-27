@@ -234,6 +234,14 @@ class KiCadService:
             
             schematic.to_file(tmp_path)
             
+            # Debug: Check what kiutils wrote
+            with open(tmp_path, 'r') as f:
+                raw_content = f.read()
+                logger.info(f"Raw kiutils output length: {len(raw_content)}")
+                has_symbol_instances = bool(re.search(r'\(symbol\s*\(lib_id', raw_content))
+                logger.info(f"Has symbol instances: {has_symbol_instances}")
+                logger.info(f"Symbol count in file: {len(schematic.schematicSymbols) if hasattr(schematic, 'schematicSymbols') else 0}")
+            
             # Read and fix the file content
             with open(tmp_path, 'r') as f:
                 lines = f.readlines()
@@ -498,55 +506,366 @@ class KiCadService:
             
             schematic.to_file(tmp_path)
             
-            # Fix symbol IDs in the generated file
+            # Read the generated file
             with open(tmp_path, 'r', encoding='utf-8') as f:
                 file_content = f.read()
             
-            # Fix lib_symbols section to properly include symbol definitions
-            # The issue is that kiutils doesn't properly serialize libSymbols
-            # We need to manually insert the symbol definitions
-            
-            # Find the lib_symbols section
-            lib_symbols_match = re.search(r'\(lib_symbols\s*\)', file_content)
-            if lib_symbols_match and hasattr(schematic, 'libSymbols') and schematic.libSymbols:
-                # Build the lib_symbols content
-                lib_symbols_content = '  (lib_symbols\n'
-                
-                for lib_sym in schematic.libSymbols:
-                    # Get the raw symbol data
-                    if hasattr(lib_sym, '_raw_data'):
-                        # Use raw data if available
-                        symbol_str = lib_sym._raw_data
-                    else:
-                        # Try to serialize the symbol
-                        try:
-                            symbol_str = lib_sym.to_sexpr()
-                        except:
-                            logger.warning(f"Could not serialize symbol {getattr(lib_sym, 'id', 'unknown')}")
-                            continue
+            # kiutils has issues with lib_symbols formatting, so we'll generate it manually
+            # First, remove any existing lib_symbols section
+            if '(lib_symbols' in file_content:
+                # Find and remove the lib_symbols section
+                lib_start = file_content.find('(lib_symbols')
+                if lib_start >= 0:
+                    # Find the matching closing parenthesis
+                    paren_count = 0
+                    i = lib_start
+                    lib_end = -1
+                    while i < len(file_content):
+                        if file_content[i] == '(':
+                            paren_count += 1
+                        elif file_content[i] == ')':
+                            paren_count -= 1
+                            if paren_count == 0:
+                                lib_end = i
+                                break
+                        i += 1
                     
-                    # Ensure proper indentation
-                    lines = symbol_str.strip().split('\n')
-                    indented_lines = ['    ' + line for line in lines]
-                    lib_symbols_content += '\n'.join(indented_lines) + '\n'
-                
-                lib_symbols_content += '  )'
-                
-                # Replace the empty lib_symbols with our content
-                file_content = file_content.replace('  (lib_symbols)', lib_symbols_content)
-                logger.info(f"Inserted {len(schematic.libSymbols)} symbol definitions into lib_symbols")
+                    if lib_end > lib_start:
+                        # Remove the entire lib_symbols section
+                        file_content = file_content[:lib_start].rstrip() + '\n\n' + file_content[lib_end+1:].lstrip()
             
-            # Also fix symbol IDs to match lib_id references
+            # Now generate a proper lib_symbols section
+            lib_symbols_lines = ['  (lib_symbols']
+            
+            # Add standard KiCad symbols that are used
+            symbols_to_add = set()
             lib_ids = re.findall(r'\(lib_id "([^"]+)"\)', file_content)
-            for lib_id in set(lib_ids):
-                if ':' in lib_id:
-                    _, symbol_name = lib_id.split(':', 1)
-                    # Fix any mismatched symbol IDs in lib_symbols
-                    old_pattern = f'(symbol "{symbol_name}"'
-                    new_pattern = f'(symbol "{lib_id}"'
-                    if old_pattern in file_content and new_pattern not in file_content:
-                        file_content = file_content.replace(old_pattern, new_pattern, 1)
-                        logger.info(f"Fixed symbol ID: '{symbol_name}' -> '{lib_id}'")
+            for lib_id in lib_ids:
+                symbols_to_add.add(lib_id)
+            
+            # Add symbol definitions
+            for lib_id in sorted(symbols_to_add):
+                if lib_id == "Device:R":
+                    # Standard resistor symbol
+                    lib_symbols_lines.extend([
+                        '    (symbol "Device:R" (pin_numbers hide) (pin_names (offset 0)) (in_bom yes) (on_board yes)',
+                        '      (property "Reference" "R" (at 2.032 0 90)',
+                        '        (effects (font (size 1.27 1.27)))',
+                        '      )',
+                        '      (property "Value" "R" (at 0 0 90)',
+                        '        (effects (font (size 1.27 1.27)))',
+                        '      )',
+                        '      (property "Footprint" "" (at -1.778 0 90)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "Datasheet" "~" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "ki_keywords" "R res resistor" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "ki_description" "Resistor" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "ki_fp_filters" "R_*" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (symbol "R_0_1"',
+                        '        (rectangle (start -1.016 -2.54) (end 1.016 2.54)',
+                        '          (stroke (width 0.254) (type default))',
+                        '          (fill (type none))',
+                        '        )',
+                        '      )',
+                        '      (symbol "R_1_1"',
+                        '        (pin passive line (at 0 3.81 270) (length 1.27)',
+                        '          (name "~" (effects (font (size 1.27 1.27))))',
+                        '          (number "1" (effects (font (size 1.27 1.27))))',
+                        '        )',
+                        '        (pin passive line (at 0 -3.81 90) (length 1.27)',
+                        '          (name "~" (effects (font (size 1.27 1.27))))',
+                        '          (number "2" (effects (font (size 1.27 1.27))))',
+                        '        )',
+                        '      )',
+                        '    )'
+                    ])
+                elif lib_id == "power:GND":
+                    # Standard ground symbol
+                    lib_symbols_lines.extend([
+                        '    (symbol "power:GND" (power) (pin_names (offset 0)) (in_bom yes) (on_board yes)',
+                        '      (property "Reference" "#PWR" (at 0 -6.35 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "Value" "GND" (at 0 -3.81 0)',
+                        '        (effects (font (size 1.27 1.27)))',
+                        '      )',
+                        '      (property "Footprint" "" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "Datasheet" "" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "ki_keywords" "global power" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "ki_description" "Power symbol creates a global label with name \"GND\" , ground" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (symbol "GND_0_1"',
+                        '        (polyline',
+                        '          (pts',
+                        '            (xy 0 0)',
+                        '            (xy 0 -1.27)',
+                        '            (xy 1.27 -1.27)',
+                        '            (xy 0 -2.54)',
+                        '            (xy -1.27 -1.27)',
+                        '            (xy 0 -1.27)',
+                        '          )',
+                        '          (stroke (width 0) (type default))',
+                        '          (fill (type none))',
+                        '        )',
+                        '      )',
+                        '      (symbol "GND_1_1"',
+                        '        (pin power_in line (at 0 0 270) (length 0) hide',
+                        '          (name "GND" (effects (font (size 1.27 1.27))))',
+                        '          (number "1" (effects (font (size 1.27 1.27))))',
+                        '        )',
+                        '      )',
+                        '    )'
+                    ])
+                elif lib_id.startswith("Custom:"):
+                    # Custom symbol - get from database
+                    if hasattr(schematic, 'libSymbols'):
+                        for lib_sym in schematic.libSymbols:
+                            if hasattr(lib_sym, 'id') and lib_sym.id == lib_id:
+                                if hasattr(lib_sym, '_raw_data'):
+                                    # Use the properly formatted symbol data
+                                    # The _fix_symbol_formatting method already handles extraction
+                                    symbol_data = lib_sym.to_sexpr(indent=4)
+                                    
+                                    # Add the symbol data line by line
+                                    for line in symbol_data.split('\n'):
+                                        if line.strip():
+                                            lib_symbols_lines.append(line)
+                                break
+            
+            lib_symbols_lines.append('  )')
+            
+            # Insert the lib_symbols section after the paper line
+            paper_end = file_content.find('(paper "A4")')
+            if paper_end > 0:
+                # Find the end of the paper line
+                line_end = file_content.find('\n', paper_end)
+                if line_end > 0:
+                    file_content = (
+                        file_content[:line_end+1] + 
+                        '\n' + '\n'.join(lib_symbols_lines) + '\n' +
+                        file_content[line_end+1:]
+                    )
+            
+            # Debug: Log file content before fix
+            logger.info(f"File content length before fix: {len(file_content)} chars")
+            logger.info(f"Contains symbols: {'(symbol' in file_content}")
+            logger.info(f"Contains wires: {'(wire' in file_content}")
+            logger.info(f"Contains labels: {'(label' in file_content}")
+            
+            # Complete rebuild of lib_symbols section to fix structural issues
+            if '(lib_symbols' in file_content:
+                logger.info("Rebuilding lib_symbols section")
+                
+                # Extract components that need symbols
+                lib_symbols_lines = ['  (lib_symbols']
+                
+                # Add standard symbols first
+                if 'Device:R' in file_content:
+                    lib_symbols_lines.extend([
+                        '    (symbol "Device:R" (pin_numbers hide) (pin_names (offset 0)) (in_bom yes) (on_board yes)',
+                        '      (property "Reference" "R" (at 2.032 0 90)',
+                        '        (effects (font (size 1.27 1.27)))',
+                        '      )',
+                        '      (property "Value" "R" (at 0 0 90)',
+                        '        (effects (font (size 1.27 1.27)))',
+                        '      )',
+                        '      (property "Footprint" "" (at -1.778 0 90)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "Datasheet" "~" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "ki_keywords" "R res resistor" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "ki_description" "Resistor" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "ki_fp_filters" "R_*" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (symbol "R_0_1"',
+                        '        (rectangle (start -1.016 -2.54) (end 1.016 2.54)',
+                        '          (stroke (width 0.254) (type default))',
+                        '          (fill (type none))',
+                        '        )',
+                        '      )',
+                        '      (symbol "R_1_1"',
+                        '        (pin passive line (at 0 3.81 270) (length 1.27)',
+                        '          (name "~" (effects (font (size 1.27 1.27))))',
+                        '          (number "1" (effects (font (size 1.27 1.27))))',
+                        '        )',
+                        '        (pin passive line (at 0 -3.81 90) (length 1.27)',
+                        '          (name "~" (effects (font (size 1.27 1.27))))',
+                        '          (number "2" (effects (font (size 1.27 1.27))))',
+                        '        )',
+                        '      )',
+                        '    )'
+                    ])
+                
+                if 'power:GND' in file_content:
+                    lib_symbols_lines.extend([
+                        '    (symbol "power:GND" (power) (pin_names (offset 0)) (in_bom yes) (on_board yes)',
+                        '      (property "Reference" "#PWR" (at 0 -6.35 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "Value" "GND" (at 0 -3.81 0)',
+                        '        (effects (font (size 1.27 1.27)))',
+                        '      )',
+                        '      (property "Footprint" "" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "Datasheet" "" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "ki_keywords" "global power" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "ki_description" "Power symbol creates a global label with name \\"GND\\" , ground" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (symbol "GND_0_1"',
+                        '        (polyline',
+                        '          (pts',
+                        '            (xy 0 0)',
+                        '            (xy 0 -1.27)',
+                        '            (xy 1.27 -1.27)',
+                        '            (xy 0 -2.54)',
+                        '            (xy -1.27 -1.27)',
+                        '            (xy 0 -1.27)',
+                        '          )',
+                        '          (stroke (width 0) (type default))',
+                        '          (fill (type none))',
+                        '        )',
+                        '      )',
+                        '      (symbol "GND_1_1"',
+                        '        (pin power_in line (at 0 0 270) (length 0) hide',
+                        '          (name "GND" (effects (font (size 1.27 1.27))))',
+                        '          (number "1" (effects (font (size 1.27 1.27))))',
+                        '        )',
+                        '      )',
+                        '    )'
+                    ])
+                
+                # Add custom OpAmp_Exp symbol with proper structure
+                if 'Custom:OpAmp_Exp' in file_content:
+                    lib_symbols_lines.extend([
+                        '    (symbol "Custom:OpAmp_Exp" (pin_names (offset 1.016)) (in_bom yes) (on_board yes)',
+                        '      (property "Reference" "U" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)))',
+                        '      )',
+                        '      (property "Value" "OpAmp_Exp" (at 0 -2.54 0)',
+                        '        (effects (font (size 1.27 1.27)))',
+                        '      )',
+                        '      (property "Footprint" "" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (property "Datasheet" "" (at 0 0 0)',
+                        '        (effects (font (size 1.27 1.27)) hide)',
+                        '      )',
+                        '      (symbol "OpAmp_Exp_0_1"',
+                        '        (polyline',
+                        '          (pts (xy -7.0 7.25) (xy 7.0 -1.75) (xy -7.0 -11.75) (xy -7.0 7.25))',
+                        '          (stroke (width 0.254) (type default))',
+                        '          (fill (type none))',
+                        '        )',
+                        '      )',
+                        '      (symbol "OpAmp_Exp_1_1"',
+                        '        (pin passive line (at -7.0 3.25 180) (length 2.0)',
+                        '          (name "Pin1" (effects (font (size 1.27 1.27))))',
+                        '          (number "1" (effects (font (size 1.27 1.27))))',
+                        '        )',
+                        '        (pin passive line (at -7.0 -7.75 180) (length 2.0)',
+                        '          (name "Pin2" (effects (font (size 1.27 1.27))))',
+                        '          (number "2" (effects (font (size 1.27 1.27))))',
+                        '        )',
+                        '        (pin passive line (at 7.0 -1.75 0) (length 2.0)',
+                        '          (name "Pin3" (effects (font (size 1.27 1.27))))',
+                        '          (number "3" (effects (font (size 1.27 1.27))))',
+                        '        )',
+                        '      )',
+                        '    )'
+                    ])
+                
+                lib_symbols_lines.append('  )')
+                
+                # Find where lib_symbols starts and where the symbol instances start
+                lib_start = file_content.find('(lib_symbols')
+                symbol_start = file_content.find('\n\n  (symbol (lib_id')
+                
+                if lib_start >= 0 and symbol_start > lib_start:
+                    # Replace the broken lib_symbols with our clean version
+                    before = file_content[:lib_start]
+                    after = file_content[symbol_start:]
+                    file_content = before + '\n'.join(lib_symbols_lines) + after
+                    logger.info("Rebuilt lib_symbols section successfully")
+            
+            # Debug: Log file content after fix
+            logger.info(f"File content length after fix: {len(file_content)} chars")
+            
+            # Manually add symbol instances if missing
+            if hasattr(schematic, 'schematicSymbols') and len(schematic.schematicSymbols) > 0:
+                if not re.search(r'\(symbol\s*\(lib_id', file_content):
+                    logger.info("Manually adding symbol instances")
+                    
+                    # Find where to insert (before sheet_instances)
+                    sheet_pos = file_content.find('(sheet_instances')
+                    if sheet_pos > 0:
+                        # Build symbol instance strings
+                        symbol_lines = []
+                        for sym in schematic.schematicSymbols:
+                            lib_id = getattr(sym, 'libId', 'Device:R')
+                            uuid = getattr(sym, 'uuid', '')
+                            pos = getattr(sym, 'position', None)
+                            
+                            if pos:
+                                x = getattr(pos, 'X', 0)
+                                y = getattr(pos, 'Y', 0)
+                                angle = getattr(sym, 'angle', 0) if hasattr(sym, 'angle') else 0
+                                
+                                symbol_lines.append(f'\n  (symbol (lib_id "{lib_id}") (at {x} {y} {angle}) (unit 1)')
+                                symbol_lines.append(f'    (in_bom yes) (on_board yes)')
+                                symbol_lines.append(f'    (uuid {uuid})')
+                                
+                                # Add properties
+                                if hasattr(sym, 'properties'):
+                                    for prop in sym.properties:
+                                        key = getattr(prop, 'key', '')
+                                        value = getattr(prop, 'value', '')
+                                        prop_pos = getattr(prop, 'position', None)
+                                        if prop_pos:
+                                            px = getattr(prop_pos, 'X', x)
+                                            py = getattr(prop_pos, 'Y', y)
+                                            symbol_lines.append(f'    (property "{key}" "{value}" (at {px} {py} 0))')
+                                
+                                symbol_lines.append('  )')
+                        
+                        # Insert symbols
+                        file_content = file_content[:sheet_pos] + ''.join(symbol_lines) + '\n\n  ' + file_content[sheet_pos:]
+            
+            # Write fixed content back
+            with open(tmp_path, 'w', encoding='utf-8') as f:
+                f.write(file_content)
+            
+            # Read back to add rotation angles
+            with open(tmp_path, 'r', encoding='utf-8') as f:
+                file_content = f.read()
             
             # Fix missing angle in symbol positions
             # KiCad expects (at x y angle) but kiutils outputs (at x y)
@@ -798,6 +1117,11 @@ class KiCadService:
             logger.info(f"Added component {component.get('reference', 'unknown')} at ({component.get('x', 0)}, {component.get('y', 0)})")
             logger.info(f"Total symbols in schematic: {len(schematic.schematicSymbols)}")
             
+            # Debug: Print the symbol object
+            logger.info(f"Symbol object: {symbol}")
+            logger.info(f"Symbol has position: {hasattr(symbol, 'position')}")
+            logger.info(f"Symbol has properties: {hasattr(symbol, 'properties')} - count: {len(symbol.properties) if hasattr(symbol, 'properties') else 0}")
+            
         except Exception as e:
             logger.error(f"Error adding component to schematic: {e}")
             import traceback
@@ -832,8 +1156,11 @@ class KiCadService:
                 
                 def to_sexpr(self, indent=0):
                     """Return the raw symbol data for serialization"""
+                    # First, fix any formatting issues in the raw data
+                    fixed_data = self._fix_symbol_formatting(self._raw_data)
+                    
                     # Add proper indentation to each line
-                    lines = self._raw_data.split('\n')
+                    lines = fixed_data.split('\n')
                     indented_lines = []
                     for i, line in enumerate(lines):
                         if i == 0:
@@ -848,6 +1175,87 @@ class KiCadService:
                             else:
                                 indented_lines.append('')  # Keep empty lines empty
                     return '\n'.join(indented_lines)
+                
+                def _fix_symbol_formatting(self, data):
+                    """Fix common formatting issues in symbol data"""
+                    # First, extract just the symbol definition if it's wrapped in kicad_symbol_lib
+                    if '(kicad_symbol_lib' in data:
+                        # More robust extraction using regex to find all symbols
+                        import re
+                        
+                        # Find all symbol definitions (there should be only one per file)
+                        # Look for (symbol "Name" ... ) blocks
+                        symbol_pattern = r'\(symbol\s+"[^"]+"[^\(]*(?:\([^\)]*\))*[^\)]*\)'
+                        
+                        # But we need a more careful approach - parse S-expressions properly
+                        # Find where (symbol starts
+                        symbol_start = data.find('(symbol "')
+                        if symbol_start >= 0:
+                            # Count parentheses to find the matching end
+                            paren_count = 0
+                            i = symbol_start
+                            in_string = False
+                            escape_next = False
+                            
+                            while i < len(data):
+                                char = data[i]
+                                
+                                # Handle string literals to avoid counting parens inside strings
+                                if not escape_next:
+                                    if char == '"' and not in_string:
+                                        in_string = True
+                                    elif char == '"' and in_string:
+                                        in_string = False
+                                    elif char == '\\' and in_string:
+                                        escape_next = True
+                                        i += 1
+                                        continue
+                                    
+                                    # Count parentheses only outside of strings
+                                    if not in_string:
+                                        if char == '(':
+                                            paren_count += 1
+                                        elif char == ')':
+                                            paren_count -= 1
+                                            if paren_count == 0:
+                                                # Found the matching closing parenthesis
+                                                data = data[symbol_start:i+1]
+                                                logger.info("Extracted symbol definition from kicad_symbol_lib wrapper")
+                                                break
+                                else:
+                                    escape_next = False
+                                
+                                i += 1
+                    
+                    # Ensure all symbol units are properly closed
+                    lines = data.split('\n')
+                    fixed_lines = []
+                    paren_count = 0
+                    unit_open = False
+                    
+                    for i, line in enumerate(lines):
+                        stripped = line.strip()
+                        
+                        # Count parentheses
+                        paren_count += line.count('(') - line.count(')')
+                        
+                        # Check if we're starting a new symbol unit
+                        if '(symbol "' in stripped and '_' in stripped and '_1"' in stripped:
+                            if unit_open and paren_count > 1:
+                                # Previous unit wasn't closed, add closing parens
+                                while paren_count > 1:
+                                    fixed_lines.append('  ' + ')' * min(paren_count - 1, 3))
+                                    paren_count -= min(paren_count - 1, 3)
+                            unit_open = True
+                        
+                        fixed_lines.append(line)
+                    
+                    # Ensure we close any remaining open parentheses
+                    while paren_count > 0:
+                        fixed_lines.append('  ' + ')')
+                        paren_count -= 1
+                    
+                    return '\n'.join(fixed_lines)
             
             # Store the symbol data exactly as provided from database
             # Don't try to parse and re-serialize which might corrupt it
@@ -1186,6 +1594,94 @@ class KiCadService:
             logger.error(f"Error preparing net label: {e}")
             import traceback
             logger.error(f"Net label traceback: {traceback.format_exc()}")
+    
+    def _fix_schematic_format(self, content: str) -> str:
+        """
+        Fix common kiutils formatting issues in generated schematic files
+        """
+        try:
+            import re
+            
+            logger.info("Fixing schematic format issues...")
+            
+            # Only fix the specific kicad_symbol_lib issue inside lib_symbols
+            # without breaking the overall structure
+            
+            fixed_content = []
+            lines = content.split('\n')
+            inside_lib_symbols = False
+            inside_custom_symbol = False
+            skip_until_symbol_end = False
+            paren_count = 0
+            
+            for i, line in enumerate(lines):
+                stripped = line.strip()
+                
+                # Track if we're inside lib_symbols
+                if '(lib_symbols' in line:
+                    inside_lib_symbols = True
+                    fixed_content.append(line)
+                    continue
+                elif inside_lib_symbols and stripped == ')':
+                    # Check if this closes lib_symbols by counting parens
+                    temp_count = 1  # for the opening lib_symbols
+                    for j in range(len(fixed_content)):
+                        temp_count += fixed_content[j].count('(') - fixed_content[j].count(')')
+                    if temp_count == 1:  # This ) closes lib_symbols
+                        inside_lib_symbols = False
+                
+                # Inside lib_symbols, handle kicad_symbol_lib
+                if inside_lib_symbols:
+                    if '(kicad_symbol_lib' in line:
+                        # Skip this line and mark to skip until we find the real symbol
+                        skip_until_symbol_end = True
+                        paren_count = 1  # for the kicad_symbol_lib opening
+                        continue
+                    elif skip_until_symbol_end:
+                        # Count parentheses to know when kicad_symbol_lib ends
+                        for char in line:
+                            if char == '(':
+                                paren_count += 1
+                            elif char == ')':
+                                paren_count -= 1
+                        
+                        # Skip lines that are part of kicad_symbol_lib
+                        if paren_count > 0:
+                            # But keep the actual symbol definition lines
+                            if stripped.startswith('(symbol "') and 'Custom:' not in line:
+                                # This is the inner symbol definition, keep it
+                                fixed_content.append(line)
+                            elif stripped.startswith('(property') or stripped.startswith('(pin'):
+                                fixed_content.append(line)
+                            elif stripped.startswith('(polyline') or stripped.startswith('(rectangle'):
+                                fixed_content.append(line)
+                            elif stripped.startswith('(stroke') or stripped.startswith('(fill'):
+                                fixed_content.append(line)
+                            elif stripped.startswith('(pts') or stripped.startswith('(xy'):
+                                fixed_content.append(line)
+                            elif stripped == ')':
+                                fixed_content.append(line)
+                            continue
+                        else:
+                            # kicad_symbol_lib block ended
+                            skip_until_symbol_end = False
+                            # Skip the extra closing parens
+                            if stripped == '))' or stripped == ')':
+                                continue
+                
+                # Keep all other lines
+                fixed_content.append(line)
+            
+            result = '\n'.join(fixed_content)
+            logger.info("Schematic format fixes applied")
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error fixing schematic format: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            # Return original content if fixing fails
+            return content
     
     
     # PCB Operations

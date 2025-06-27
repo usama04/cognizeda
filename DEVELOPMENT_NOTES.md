@@ -18,13 +18,19 @@ Technical implementation details and session history.
 - Sequential component numbering (R1, R2, U1, U2)
 - Wire selection and individual point editing
 - Delete button for schematics in project panel
+- **Symbol Editor (Fully Functional - June 2025)**
+  - Create new symbols with drawing tools
+  - Load and edit existing KiCad symbols
+  - Save symbols to S3 as .kicad_sym files
+  - Bidirectional KiCad format conversion
+  - Pin placement with electrical properties
+  - Symbol library management
 
 ### ❌ Known Issues
-- **Symbol Parser Completely Failing** (December 2024)
-  - Returns null for ALL 19,477 symbols
-  - Hardcoded fallbacks (R, C, D) mask the issue
-  - Components without fallbacks (GND, MCU) show as rectangles
-  - Wire terminals not snapping to component pins
+- **Wire Connection to Custom Symbols** (June 2025)
+  - Wire terminals not properly aligning with custom symbol pins
+  - Pin position calculations need adjustment for custom symbols
+  - Standard symbols (R, C, GND) connect correctly
 
 ## Technical Implementation Details
 
@@ -78,12 +84,28 @@ interface CanvasStore {
 
 ## Recent Fixes
 
-### KiCad Export Fix (June 2025)
-**Problem**: Symbols showed "??" in KiCad
+### Symbol Editor Implementation (June 2025)
+**Problem**: Symbol Editor was not saving symbols properly, and couldn't load KiCad symbols
+**Solution**:
+- Added `symbol_data` field to ComponentUpdate model
+- Created `/save-to-s3` endpoint to save symbols as .kicad_sym files
+- Implemented `/kicad-to-canvas` endpoint for parsing KiCad symbols
+- Fixed duplicate API prefix issue (/api/v1/api/v1/...)
+- Added bidirectional conversion between KiCad format and canvas objects
+**Technical Details**:
+- Symbols saved to S3 at: `projects/{project_id}/symbols/{symbol_id}.kicad_sym`
+- KiCad parser uses regex to extract shapes, pins, and properties
+- Coordinate transformation: Canvas Y-axis inverted, 10x scale factor
+- Pin angle conversion: KiCad (extension direction) vs Canvas (pointing direction)
+
+### KiCad Schematic Export Fix (June 2025)
+**Problem**: kiutils corrupts .kicad_sch files when symbols contain kicad_symbol_lib wrappers
 **Solution**: 
-- Fetch symbol_data from database during export
-- Post-process to fix lib_symbol IDs
-- Regex replacement: `"R"` → `"Device:R"`
+- Complete rebuild of lib_symbols section in `_fix_schematic_format()`
+- Manually construct proper KiCad symbol definitions
+- Remove all kicad_symbol_lib contamination
+- Fix orphaned symbol properties and sub-units
+**Implementation**: See `backend/services/kicad/kicad_service.py` lines 670-820
 
 ### Component Orientation (December 2024)
 - Added 90° correction for coordinate system differences

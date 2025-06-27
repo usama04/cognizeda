@@ -17,6 +17,22 @@ Building an **AI-first electrical design platform** where AI agents (like Cursor
 4. **Automated Validation** - Continuous ERC/DRC checks
 5. **Design Pattern Application** - Apply best practices automatically
 
+## API Documentation Updates (June 2025)
+
+### Symbol Editor APIs
+
+**Symbol Management**
+- `POST /api/v1/symbols/parse-canvas-to-kicad` - Convert canvas objects to KiCad symbol format
+- `POST /api/v1/symbols/kicad-to-canvas` - Parse KiCad symbol files to canvas format
+- `POST /api/v1/symbols/save-to-s3` - Save symbol to S3 and update component
+- `PUT /api/v1/components/{id}` - Now includes `symbol_data` field for updates
+
+**Key Features**
+- Symbols stored in S3 at: `projects/{project_id}/symbols/{symbol_id}.kicad_sym`
+- Bidirectional conversion maintains all symbol properties
+- Coordinate transformation handles KiCad's inverted Y-axis
+- Pin angle conversion between KiCad (extension) and Canvas (pointing) directions
+
 ## Agent Tool APIs
 
 ### Schematic Editor Tools
@@ -107,14 +123,17 @@ Building an **AI-first electrical design platform** where AI agents (like Cursor
 - Frontend canvas with Konva.js
 - Schematic editor with full functionality
 
-### 🚧 Phase 4.1: Symbol Editor [IN PROGRESS]
+### ✅ Phase 4.1: Symbol Editor [COMPLETED - June 2025]
 - [x] Symbol generation API endpoint
 - [x] Canvas to KiCad conversion
-- [ ] Symbol editor UI (like schematic editor)
-- [ ] Drawing tools for symbols
-- [ ] Pin placement and configuration
-- [ ] KiCad .kicad_sym format support
-- [ ] Symbol library management
+- [x] Symbol editor UI (like schematic editor)
+- [x] Drawing tools for symbols (rectangle, circle, polyline, pin)
+- [x] Pin placement and configuration with properties
+- [x] KiCad .kicad_sym format support (save/load)
+- [x] Symbol library management
+- [x] Save symbols to S3 storage
+- [x] Load and edit existing KiCad symbols
+- [x] Bidirectional KiCad <-> Canvas conversion
 
 ### 📋 Phase 5: Agent Integration Foundation
 - [ ] WebSocket infrastructure

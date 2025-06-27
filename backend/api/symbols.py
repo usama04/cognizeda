@@ -1,4 +1,4 @@
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
@@ -6,13 +6,15 @@ from kiutils.symbol import SymbolLib, Symbol
 from kiutils.items.common import Position
 import tempfile
 import logging
+import uuid
 
 from db.database import get_db
 from db.ops.component_ops import ComponentOps
+from services.storage.s3_file_handler import S3FileHandler
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1/symbols", tags=["symbols"])
+router = APIRouter(prefix="/symbols", tags=["symbols"])
 
 
 class SymbolGenerateRequest(BaseModel):
@@ -370,14 +372,153 @@ async def kicad_symbol_to_canvas(
         Dict with canvas objects
     """
     try:
-        # For now, return empty canvas since parsing KiCad symbols is complex
-        # TODO: Implement actual KiCad symbol parsing
-        logger.warning("KiCad to canvas parsing not yet implemented")
+        import re
+        
+        # Parse KiCad symbol format
+        logger.info(f"Parsing KiCad symbol, content length: {len(symbol_content)}")
+        
+        # Extract symbol name
+        symbol_match = re.search(r'\(symbol\s+"([^"]+)"', symbol_content)
+        symbol_name = symbol_match.group(1) if symbol_match else "Symbol"
+        
+        # Extract properties
+        reference_match = re.search(r'\(property\s+"Reference"\s+"([^"]+)"', symbol_content)
+        reference = reference_match.group(1) if reference_match else "U"
+        
+        value_match = re.search(r'\(property\s+"Value"\s+"([^"]+)"', symbol_content)
+        value = value_match.group(1) if value_match else symbol_name
+        
+        # Parse symbol units (graphical elements and pins)
+        units = []
+        
+        # Find all symbol units
+        unit_pattern = r'\(symbol\s+"[^"]+_\d+_\d+"(.*?)(?=\(symbol|\)\s*$)'
+        unit_matches = re.findall(unit_pattern, symbol_content, re.DOTALL)
+        
+        logger.info(f"Found {len(unit_matches)} symbol units")
+        
+        for unit_idx, unit_content in enumerate(unit_matches):
+            unit_data = {
+                'name': f"{symbol_name}_{unit_idx}",
+                'shapes': [],
+                'pins': []
+            }
+            
+            # Parse rectangles
+            rect_pattern = r'\(rectangle\s+\(start\s+([\-\d.]+)\s+([\-\d.]+)\)\s+\(end\s+([\-\d.]+)\s+([\-\d.]+)\)'
+            for rect_match in re.finditer(rect_pattern, unit_content):
+                x1, y1, x2, y2 = map(float, rect_match.groups())
+                unit_data['shapes'].append({
+                    'type': 'rectangle',
+                    'start': [x1, y1],
+                    'end': [x2, y2],
+                    'stroke': {'width': 0.254, 'type': 'default'},
+                    'fill': {'type': 'none'}
+                })
+            
+            # Parse circles
+            circle_pattern = r'\(circle\s+\(center\s+([\-\d.]+)\s+([\-\d.]+)\)\s+\(radius\s+([\-\d.]+)\)'
+            for circle_match in re.finditer(circle_pattern, unit_content):
+                cx, cy, radius = map(float, circle_match.groups())
+                unit_data['shapes'].append({
+                    'type': 'circle',
+                    'center': [cx, cy],
+                    'radius': radius,
+                    'stroke': {'width': 0.254, 'type': 'default'},
+                    'fill': {'type': 'none'}
+                })
+            
+            # Parse polylines
+            polyline_pattern = r'\(polyline\s*\n?\s*\(pts\s+(.+?)\)\s*\n?\s*\(stroke'
+            for poly_match in re.finditer(polyline_pattern, unit_content, re.DOTALL):
+                pts_str = poly_match.group(1)
+                # Extract all (xy x y) pairs
+                xy_pattern = r'\(xy\s+([\-\d.]+)\s+([\-\d.]+)\)'
+                points = []
+                for xy_match in re.finditer(xy_pattern, pts_str):
+                    x, y = map(float, xy_match.groups())
+                    points.append([x, y])
+                if points:
+                    unit_data['shapes'].append({
+                        'type': 'polyline',
+                        'points': points,
+                        'stroke': {'width': 0.254, 'type': 'default'}
+                    })
+            
+            # Parse arcs
+            arc_pattern = r'\(arc\s+\(start\s+([\-\d.]+)\s+([\-\d.]+)\)\s+\(mid\s+([\-\d.]+)\s+([\-\d.]+)\)\s+\(end\s+([\-\d.]+)\s+([\-\d.]+)\)'
+            for arc_match in re.finditer(arc_pattern, unit_content):
+                start_x, start_y, mid_x, mid_y, end_x, end_y = map(float, arc_match.groups())
+                # Convert arc to polyline approximation
+                unit_data['shapes'].append({
+                    'type': 'arc',
+                    'start': [start_x, start_y],
+                    'mid': [mid_x, mid_y],
+                    'end': [end_x, end_y],
+                    'stroke': {'width': 0.254, 'type': 'default'}
+                })
+            
+            # Parse pins
+            pin_pattern = r'\(pin\s+(\w+)\s+(\w+)\s+\(at\s+([\-\d.]+)\s+([\-\d.]+)\s*([\d.]*)\)\s+\(length\s+([\-\d.]+)\)'
+            for pin_match in re.finditer(pin_pattern, unit_content):
+                electrical_type, graphic_style, x, y, angle_str, length = pin_match.groups()
+                angle = float(angle_str) if angle_str else 0
+                
+                # Extract pin name and number
+                pin_section = unit_content[pin_match.end():pin_match.end()+500]  # Look ahead for name/number
+                
+                name_match = re.search(r'\(name\s+"([^"]+)"', pin_section)
+                pin_name = name_match.group(1) if name_match else "~"
+                
+                number_match = re.search(r'\(number\s+"([^"]+)"', pin_section)
+                pin_number = number_match.group(1) if number_match else "1"
+                
+                unit_data['pins'].append({
+                    'number': pin_number,
+                    'name': pin_name,
+                    'electrical_type': electrical_type,
+                    'graphic_style': graphic_style,
+                    'position': [float(x), float(y)],
+                    'angle': angle,
+                    'length': float(length),
+                    'hide_name': False,
+                    'hide_number': False
+                })
+            
+            units.append(unit_data)
+        
+        # If no units found, try parsing the main symbol body
+        if not units:
+            logger.info("No units found, parsing main symbol body")
+            main_unit = {
+                'name': f"{symbol_name}_0_1",
+                'shapes': [],
+                'pins': []
+            }
+            
+            # Parse shapes from main body (similar patterns as above)
+            rect_pattern = r'\(rectangle\s+\(start\s+([\-\d.]+)\s+([\-\d.]+)\)\s+\(end\s+([\-\d.]+)\s+([\-\d.]+)\)'
+            for rect_match in re.finditer(rect_pattern, symbol_content):
+                x1, y1, x2, y2 = map(float, rect_match.groups())
+                main_unit['shapes'].append({
+                    'type': 'rectangle',
+                    'start': [x1, y1],
+                    'end': [x2, y2],
+                    'stroke': {'width': 0.254, 'type': 'default'},
+                    'fill': {'type': 'none'}
+                })
+            
+            units.append(main_unit)
         
         return {
             "success": True,
-            "objects": [],
-            "message": "KiCad symbol parsing not yet implemented"
+            "kicad_format": {
+                'symbol_name': symbol_name,
+                'reference': reference,
+                'value': value,
+                'units': units
+            },
+            "message": "Symbol parsed successfully"
         }
         
     except Exception as e:
@@ -385,4 +526,107 @@ async def kicad_symbol_to_canvas(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to parse KiCad symbol: {str(e)}"
+        )
+
+
+class SaveSymbolRequest(BaseModel):
+    """Request model for saving symbol to S3"""
+    component_id: str
+    project_id: str
+    symbol_content: str
+    symbol_name: str
+
+
+@router.post("/save-to-s3")
+async def save_symbol_to_s3(
+    request: SaveSymbolRequest,
+    db: AsyncSession = Depends(get_db)
+) -> Dict[str, Any]:
+    """
+    Save symbol content to S3 and update component
+    
+    Args:
+        request: Symbol save request with content and metadata
+        db: Database session
+        
+    Returns:
+        Dict with success status and S3 key
+    """
+    try:
+        # Initialize S3 handler for the project
+        s3_handler = S3FileHandler(project_id=request.project_id)
+        
+        # Generate unique symbol ID if not provided
+        symbol_id = str(uuid.uuid4())
+        
+        # Save symbol file to S3
+        file_name = f"{symbol_id}.kicad_sym"
+        file_content = request.symbol_content.encode('utf-8')
+        
+        s3_key = await s3_handler.upload_file(
+            file_name=file_name,
+            file_content=file_content,
+            file_type="symbols"
+        )
+        
+        # Get existing component to merge properties
+        component = await ComponentOps.get_by_id(db, request.component_id)
+        if not component:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Component {request.component_id} not found"
+            )
+        
+        # Merge S3 key with existing properties
+        existing_properties = component.properties or {}
+        updated_properties = {
+            **existing_properties,
+            "s3_key": s3_key,
+            "symbol_id": symbol_id
+        }
+        
+        # Extract just the symbol definition for database storage
+        # This prevents double-wrapping when embedding in schematics
+        symbol_data_for_db = request.symbol_content
+        if '(kicad_symbol_lib' in symbol_data_for_db and '(symbol' in symbol_data_for_db:
+            # Extract just the inner symbol definition
+            start_idx = symbol_data_for_db.find('(symbol')
+            if start_idx >= 0:
+                paren_count = 0
+                i = start_idx
+                while i < len(symbol_data_for_db):
+                    if symbol_data_for_db[i] == '(':
+                        paren_count += 1
+                    elif symbol_data_for_db[i] == ')':
+                        paren_count -= 1
+                        if paren_count == 0:
+                            # Found the matching closing parenthesis
+                            symbol_data_for_db = symbol_data_for_db[start_idx:i+1]
+                            logger.info("Extracted symbol definition for database storage")
+                            break
+                    i += 1
+        
+        # Update component with symbol data and merged properties
+        component = await ComponentOps.update(
+            db,
+            request.component_id,
+            symbol_data=symbol_data_for_db,
+            properties=updated_properties
+        )
+        
+        await db.commit()
+        
+        return {
+            "success": True,
+            "s3_key": s3_key,
+            "symbol_id": symbol_id,
+            "message": "Symbol saved successfully"
+        }
+        
+    except Exception as e:
+        logger.error(f"Error saving symbol to S3: {str(e)}")
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to save symbol: {str(e)}"
         )
