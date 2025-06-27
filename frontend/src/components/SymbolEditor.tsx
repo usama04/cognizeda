@@ -9,6 +9,7 @@ import { useCanvasStore } from '../stores/canvasStore';
 import { CanvasMode, type CanvasObject } from '../types/canvas';
 import { ArrowLeft, Save, Download, FileText } from 'lucide-react';
 import { componentApi, symbolApi } from '../api/services';
+import { snapToGrid } from '../utils/grid';
 
 interface SymbolEditorProps {
   project?: ProjectResponse;
@@ -249,10 +250,13 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
 
     console.log('Loading KiCad symbol to canvas:', kicadFormat);
     
-    const { clearObjects, addObject } = useCanvasStore.getState();
+    const { clearObjects, addObject, gridConfig } = useCanvasStore.getState();
     clearObjects();
     
-    // KiCad to Canvas scale conversion (same as export)
+    // KiCad to Canvas scale conversion
+    // Backend uses: 1 pixel = 0.254mm
+    // KiCad: 100 mil = 2.54mm
+    // Therefore: 100 mil = 2.54mm = 10 pixels
     const SCALE = 10.0;
     
     // Center offset for canvas
@@ -339,9 +343,15 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
         if (unit.pins) {
           unit.pins.forEach((pin: any) => {
             // Convert pin position from KiCad to canvas
-            const px = pin.position[0] * SCALE + centerX;
-            const py = -pin.position[1] * SCALE + centerY;
+            let px = pin.position[0] * SCALE + centerX;
+            let py = -pin.position[1] * SCALE + centerY;
             const length = (pin.length || 2.54) * SCALE;
+            
+            // Ensure pin positions are grid-aligned
+            // Snap to KiCad's 25 mil (2.5 pixel) grid for precise alignment
+            const snapPos = snapToGrid({ x: px, y: py }, 2.5);
+            px = snapPos.x;
+            py = snapPos.y;
             
             // Convert KiCad angle to canvas angle
             const kicadAngle = pin.angle || 0;

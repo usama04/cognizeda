@@ -54,44 +54,50 @@ export const Grid: React.FC<GridProps> = ({ width, height, config, scale, pageSi
   const lines: React.ReactElement[] = [];
   
   // Multi-level grid system based on zoom level
-  const baseGridSize = config.size; // Base grid size (e.g., 10mm)
+  // KiCad-compatible grid sizes:
+  // - 100 mil (2.54mm) = 10 pixels (main grid)
+  // - 50 mil (1.27mm) = 5 pixels (sub-grid)
+  // - 25 mil (0.635mm) = 2.5 pixels (fine grid)
+  const baseGridSize = config.size; // Base grid size = 10 pixels = 100 mil
   const zoomLevel = scale;
   
   // Determine which grid levels to show based on zoom
   const gridLevels = [];
   
-  // Sub-grid levels (finer grids)
-  if (zoomLevel > 2) {
-    // Show 1mm grid when zoomed in
+  // Sub-grid levels (finer grids) - KiCad compatible
+  if (zoomLevel > 3) {
+    // Show 25 mil (0.635mm) grid when highly zoomed in
+    // 25 mil = 1/4 of 100 mil = 2.5 pixels
     gridLevels.push({
-      size: baseGridSize / 10, // 1mm grid
+      size: baseGridSize / 4, // 25 mil = 2.5 pixels
       color: config.color,
       strokeWidth: 0.3,
       opacity: 0.3
     });
   }
   
-  if (zoomLevel > 0.5) {
-    // Show 2.5mm grid at medium zoom
+  if (zoomLevel > 1.5) {
+    // Show 50 mil (1.27mm) grid at medium zoom
+    // 50 mil = 1/2 of 100 mil = 5 pixels
     gridLevels.push({
-      size: baseGridSize / 4, // 2.5mm grid  
+      size: baseGridSize / 2, // 50 mil = 5 pixels
       color: config.color,
       strokeWidth: 0.4,
       opacity: 0.5
     });
   }
   
-  // Main grid (always visible)
+  // Main grid (always visible) - 100 mil
   gridLevels.push({
-    size: baseGridSize, // 10mm grid
+    size: baseGridSize, // 100 mil = 10 pixels
     color: config.color,
     strokeWidth: 0.6,
     opacity: 0.8
   });
   
-  // Major grid (every 5th line of main grid)
+  // Major grid (every 5th line of main grid) - 500 mil
   gridLevels.push({
-    size: config.majorSize, // 50mm grid
+    size: config.majorSize, // 500 mil = 50 pixels
     color: config.majorColor,
     strokeWidth: 1.0,
     opacity: 1.0

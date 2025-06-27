@@ -55,9 +55,13 @@ interface CanvasStore extends CanvasState {
   getObjectsInLayer: (layerId: string) => CanvasObject[];
 }
 
+// KiCad-compatible grid configuration
+// KiCad uses mil-based grids: 100 mil (2.54mm), 50 mil (1.27mm), 25 mil (0.635mm)
+// Frontend to KiCad conversion: 1 pixel = 0.254mm (as per backend)
+// Therefore: 100 mil = 2.54mm = 10 pixels
 const defaultGridConfig: GridConfig = {
-  size: 10,
-  majorSize: 50,
+  size: 10, // 100 mil = 2.54mm = 10 pixels (main grid)
+  majorSize: 50, // 500 mil = 12.7mm = 50 pixels (major grid lines)
   visible: true,
   snap: true,
   color: '#e5e7eb', // Back to light gray for grid lines
