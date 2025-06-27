@@ -33,7 +33,7 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
     : null;
 
   const handleSave = async () => {
-    if (!currentSymbol) return;
+    if (!currentSymbol || !project) return;
     
     setIsSaving(true);
     try {
@@ -48,12 +48,15 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
       const result = await symbolApi.parseCanvasToKicad(canvasData);
       
       if (result.success && result.symbol_content) {
-        // Update component with the actual KiCad symbol file content
-        await componentApi.update(currentSymbol.id, {
-          symbol_data: result.symbol_content  // Store the KiCad .kicad_sym content
+        // Save symbol to S3 and update component
+        await symbolApi.saveToS3({
+          component_id: currentSymbol.id,
+          project_id: project.id,
+          symbol_content: result.symbol_content,
+          symbol_name: currentSymbol.symbol_name
         });
         
-        console.log('Symbol saved successfully');
+        console.log('Symbol saved successfully to S3');
         
         // Refresh the current symbol to get updated data
         const updatedSymbol = await componentApi.getById(currentSymbol.id);
@@ -152,9 +155,19 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
     if (component.symbol_data && component.symbol_data !== '{}') {
       // Check if it's KiCad format
       if (component.symbol_data.trim().startsWith('(')) {
-        console.log('Symbol has KiCad format data but loading not yet implemented');
-        // TODO: Implement KiCad to canvas conversion
-        alert('Loading KiCad symbols back to canvas is not yet implemented. You can still use this symbol in schematics.');
+        console.log('Symbol has KiCad format data, parsing...');
+        try {
+          const result = await symbolApi.parseKicadToCanvas(component.symbol_data);
+          if (result.success && result.kicad_format) {
+            loadKicadSymbolToCanvas(result.kicad_format);
+          } else {
+            console.error('Failed to parse KiCad symbol');
+            alert('Failed to parse KiCad symbol');
+          }
+        } catch (error) {
+          console.error('Error parsing KiCad symbol:', error);
+          alert('Error loading symbol: ' + error.message);
+        }
       } else {
         // Try loading as JSON
         loadSymbolToCanvas(component.symbol_data);
@@ -226,6 +239,141 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
   };
 
 
+
+  // Load KiCad parsed symbol to canvas
+  const loadKicadSymbolToCanvas = (kicadFormat: any) => {
+    if (!kicadFormat) {
+      console.log('No KiCad format data to load');
+      return;
+    }
+
+    console.log('Loading KiCad symbol to canvas:', kicadFormat);
+    
+    const { clearObjects, addObject } = useCanvasStore.getState();
+    clearObjects();
+    
+    // KiCad to Canvas scale conversion (same as export)
+    const SCALE = 10.0;
+    
+    // Center offset for canvas
+    const centerX = 400;
+    const centerY = 300;
+    
+    // Load shapes and pins from all units
+    if (kicadFormat.units) {
+      kicadFormat.units.forEach((unit: any) => {
+        // Load shapes
+        if (unit.shapes) {
+          unit.shapes.forEach((shape: any) => {
+            if (shape.type === 'rectangle' && shape.start && shape.end) {
+              // Convert from KiCad coords to canvas
+              const x1 = shape.start[0] * SCALE + centerX;
+              const y1 = -shape.start[1] * SCALE + centerY; // Invert Y
+              const x2 = shape.end[0] * SCALE + centerX;
+              const y2 = -shape.end[1] * SCALE + centerY;
+              
+              addObject({
+                id: `rect_${Date.now()}_${Math.random()}`,
+                type: 'rectangle',
+                x: Math.min(x1, x2),
+                y: Math.min(y1, y2),
+                width: Math.abs(x2 - x1),
+                height: Math.abs(y2 - y1),
+                rotation: 0,
+                properties: {}
+              });
+            } else if (shape.type === 'circle' && shape.center) {
+              addObject({
+                id: `circle_${Date.now()}_${Math.random()}`,
+                type: 'circle',
+                x: shape.center[0] * SCALE + centerX,
+                y: -shape.center[1] * SCALE + centerY,
+                rotation: 0,
+                properties: {
+                  radius: shape.radius * SCALE || 50
+                }
+              });
+            } else if (shape.type === 'polyline' && shape.points) {
+              const points = shape.points.map((pt: number[]) => ({
+                x: pt[0] * SCALE + centerX,
+                y: -pt[1] * SCALE + centerY
+              }));
+              
+              addObject({
+                id: `poly_${Date.now()}_${Math.random()}`,
+                type: 'polyline',
+                x: 0,
+                y: 0,
+                points: points,
+                rotation: 0,
+                properties: {}
+              });
+            } else if (shape.type === 'arc') {
+              // Convert arc to polyline approximation
+              const startX = shape.start[0] * SCALE + centerX;
+              const startY = -shape.start[1] * SCALE + centerY;
+              const midX = shape.mid[0] * SCALE + centerX;
+              const midY = -shape.mid[1] * SCALE + centerY;
+              const endX = shape.end[0] * SCALE + centerX;
+              const endY = -shape.end[1] * SCALE + centerY;
+              
+              // Simple 3-point arc representation
+              addObject({
+                id: `arc_${Date.now()}_${Math.random()}`,
+                type: 'polyline',
+                x: 0,
+                y: 0,
+                points: [
+                  { x: startX, y: startY },
+                  { x: midX, y: midY },
+                  { x: endX, y: endY }
+                ],
+                rotation: 0,
+                properties: { isArc: true }
+              });
+            }
+          });
+        }
+        
+        // Load pins
+        if (unit.pins) {
+          unit.pins.forEach((pin: any) => {
+            // Convert pin position from KiCad to canvas
+            const px = pin.position[0] * SCALE + centerX;
+            const py = -pin.position[1] * SCALE + centerY;
+            const length = (pin.length || 2.54) * SCALE;
+            
+            // Convert KiCad angle to canvas angle
+            const kicadAngle = pin.angle || 0;
+            let canvasAngle = kicadAngle;
+            
+            // KiCad angles represent where the pin extends FROM the symbol
+            // Canvas angles represent the direction the pin points TO
+            if (kicadAngle === 0) canvasAngle = 180;      // Extends right -> points left
+            else if (kicadAngle === 90) canvasAngle = 90;  // Extends up -> points down  
+            else if (kicadAngle === 180) canvasAngle = 0;  // Extends left -> points right
+            else if (kicadAngle === 270) canvasAngle = 270; // Extends down -> points up
+            
+            addObject({
+              id: `pin_${Date.now()}_${Math.random()}`,
+              type: 'pin',
+              x: px,
+              y: py,
+              rotation: canvasAngle,
+              properties: {
+                pinNumber: pin.number || '1',
+                pinName: pin.name || '~',
+                pinType: pin.electrical_type || 'passive',
+                length: length,
+                nameVisible: !pin.hide_name,
+                numberVisible: !pin.hide_number
+              }
+            });
+          });
+        }
+      });
+    }
+  };
 
   // Load symbol data to canvas
   const loadSymbolToCanvas = (symbolDataStr: string | null) => {

@@ -29,6 +29,7 @@ class ComponentCreate(BaseModel):
 class ComponentUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
+    symbol_data: Optional[str] = None  # Add this field to allow updating symbol data
     properties: Optional[dict] = None
     datasheet_url: Optional[str] = None
     manufacturer: Optional[str] = None
