@@ -2,7 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { Rect } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { useCanvasStore } from '../../stores/canvasStore';
-import { snapToGrid } from '../../utils/grid';
+import { snapToGrid, getActiveGridSize } from '../../utils/grid';
 
 // Simple ID generation
 const generateId = () => `rect_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -13,7 +13,7 @@ export const useRectangleTool = (options: { isActive: boolean }) => {
   const [startPoint, setStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [currentPoint, setCurrentPoint] = useState<{ x: number; y: number } | null>(null);
   
-  const { gridConfig, addObject } = useCanvasStore();
+  const { gridConfig, addObject, zoom } = useCanvasStore();
 
   const handleMouseDown = useCallback((e: KonvaEventObject<MouseEvent>) => {
     if (!isActive) return;
@@ -28,12 +28,18 @@ export const useRectangleTool = (options: { isActive: boolean }) => {
     transform.invert();
     const pos = transform.point(pointer);
     
-    const snappedPos = gridConfig.snap ? snapToGrid(pos, gridConfig.size) : pos;
-    
-    setStartPoint(snappedPos);
-    setCurrentPoint(snappedPos);
+    if (gridConfig.snap) {
+      const useFinestGrid = e.evt.altKey;
+      const activeGridSize = getActiveGridSize(gridConfig.size, zoom, useFinestGrid);
+      const snappedPos = snapToGrid(pos, activeGridSize);
+      setStartPoint(snappedPos);
+      setCurrentPoint(snappedPos);
+    } else {
+      setStartPoint(pos);
+      setCurrentPoint(pos);
+    }
     setIsDrawing(true);
-  }, [isActive, gridConfig]);
+  }, [isActive, gridConfig, zoom]);
 
   const handleMouseMove = useCallback((e: KonvaEventObject<MouseEvent>) => {
     if (!isActive || !isDrawing || !startPoint) return;
@@ -48,9 +54,15 @@ export const useRectangleTool = (options: { isActive: boolean }) => {
     transform.invert();
     const pos = transform.point(pointer);
     
-    const snappedPos = gridConfig.snap ? snapToGrid(pos, gridConfig.size) : pos;
-    setCurrentPoint(snappedPos);
-  }, [isActive, isDrawing, startPoint, gridConfig]);
+    if (gridConfig.snap) {
+      const useFinestGrid = e.evt.altKey;
+      const activeGridSize = getActiveGridSize(gridConfig.size, zoom, useFinestGrid);
+      const snappedPos = snapToGrid(pos, activeGridSize);
+      setCurrentPoint(snappedPos);
+    } else {
+      setCurrentPoint(pos);
+    }
+  }, [isActive, isDrawing, startPoint, gridConfig, zoom]);
 
   const handleMouseUp = useCallback(() => {
     if (!isActive || !isDrawing || !startPoint || !currentPoint) return;

@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { Line, Circle, Text, Group } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { useCanvasStore } from '../../stores/canvasStore';
-import { snapToGrid } from '../../utils/grid';
+import { snapToGrid, getActiveGridSize } from '../../utils/grid';
 
 // Simple ID generation
 const generateId = () => `pin_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -34,7 +34,7 @@ export const usePinTool = (options: { isActive: boolean }) => {
   const [pinNumber, setPinNumber] = useState(1);
   const [previewRotation, setPreviewRotation] = useState(0);
   
-  const { gridConfig, addObject } = useCanvasStore();
+  const { gridConfig, addObject, zoom } = useCanvasStore();
 
   const handleMouseMove = useCallback((e: KonvaEventObject<MouseEvent>) => {
     if (!isActive) return;
@@ -49,9 +49,17 @@ export const usePinTool = (options: { isActive: boolean }) => {
     transform.invert();
     const pos = transform.point(pointer);
     
-    const snappedPos = gridConfig.snap ? snapToGrid(pos, gridConfig.size) : pos;
-    setCurrentPosition(snappedPos);
-  }, [isActive, gridConfig]);
+    if (gridConfig.snap) {
+      // Use appropriate grid size based on zoom level
+      // For pins, we should prefer finer grids when zoomed in to allow precise placement
+      const useFinestGrid = e.evt.altKey; // Alt key forces finest grid
+      const activeGridSize = getActiveGridSize(gridConfig.size, zoom, useFinestGrid);
+      const snappedPos = snapToGrid(pos, activeGridSize);
+      setCurrentPosition(snappedPos);
+    } else {
+      setCurrentPosition(pos);
+    }
+  }, [isActive, gridConfig, zoom]);
 
   const handleMouseDown = useCallback((e: KonvaEventObject<MouseEvent>) => {
     if (!isActive || !currentPosition) return;
