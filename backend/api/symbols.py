@@ -202,8 +202,18 @@ async def parse_canvas_to_kicad(
         center_y = (min_y + max_y) / 2
         
         # KiCad uses mils (1/1000 inch), 100 mils = 2.54mm
-        # Canvas grid is 10 pixels, which should be 50 mils (1.27mm)
+        # Frontend: 1 pixel = 0.254mm (as per backend conversion)
+        # Therefore: 100 mil = 2.54mm = 10 pixels
+        # Canvas grid is 10 pixels = 100 mil for main grid
         SCALE = 10.0
+        
+        # Grid snapping function to ensure KiCad compatibility
+        def snap_to_kicad_grid(value, grid_mil=25):
+            """Snap value to nearest KiCad grid point (25 mil precision)"""
+            # Convert to mils, snap, and convert back
+            mils = value * 100  # Convert from KiCad units to mils
+            snapped_mils = round(mils / grid_mil) * grid_mil
+            return snapped_mils / 100  # Convert back to KiCad units
         
         # Group objects by type
         rectangles = []
@@ -265,6 +275,10 @@ async def parse_canvas_to_kicad(
                 # Convert pin position
                 px = (obj['x'] - center_x) / SCALE
                 py = -(obj['y'] - center_y) / SCALE
+                
+                # Snap pin position to KiCad grid (25 mil precision)
+                px = snap_to_kicad_grid(px)
+                py = snap_to_kicad_grid(py)
                 
                 # Get pin properties
                 props = obj.get('properties', {})

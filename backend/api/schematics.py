@@ -6,7 +6,7 @@ from datetime import datetime
 
 from db.database import get_db
 from db.ops import SchematicOps, ProjectOps
-from services.kicad.kicad_service import KiCadService
+from services.kicad.schematic_service import SchematicService
 
 router = APIRouter(prefix="/schematics", tags=["schematics"])
 
@@ -101,13 +101,13 @@ async def upload_schematic_file(
         content = await file.read()
         
         # Initialize KiCad service
-        kicad_service = KiCadService(schematic.project_id)
+        schematic_service = SchematicService(schematic.project_id)
         
         # Parse the schematic
-        parsed_data = await kicad_service.parse_schematic(content)
+        parsed_data = await schematic_service.parse_schematic(content)
         
         # Save to S3
-        s3_key = await kicad_service.save_schematic_to_s3(schematic_id, content)
+        s3_key = await schematic_service.save_schematic_to_s3(schematic_id, content)
         
         # Update schematic record
         updated_schematic = await SchematicOps.update(
@@ -181,8 +181,8 @@ async def download_schematic(
             )
         
         # Get presigned URL for download
-        kicad_service = KiCadService(schematic.project_id)
-        presigned_url = await kicad_service.s3_handler.get_presigned_url(
+        schematic_service = SchematicService(schematic.project_id)
+        presigned_url = await schematic_service.s3_handler.get_presigned_url(
             schematic.s3_file_path,
             expiration=3600
         )
@@ -306,13 +306,13 @@ async def update_schematic_from_canvas(
         print(f"Found schematic: {schematic.name}")
         
         # Initialize KiCad service
-        kicad_service = KiCadService(schematic.project_id)
+        schematic_service = SchematicService(schematic.project_id)
         
         # Convert canvas data to KiCad schematic format
         print(f"Converting canvas data to KiCad format...")
         print(f"Number of objects: {len(canvas_data.get('objects', []))}")
         
-        kicad_content = await kicad_service.create_schematic_from_canvas(
+        kicad_content = await schematic_service.create_schematic_from_canvas(
             canvas_data, 
             page_size=schematic.page_size,
             orientation=schematic.orientation,
@@ -323,7 +323,7 @@ async def update_schematic_from_canvas(
         
         # Save to S3
         print(f"Saving to S3...")
-        s3_key = await kicad_service.save_schematic_to_s3(schematic_id, kicad_content)
+        s3_key = await schematic_service.save_schematic_to_s3(schematic_id, kicad_content)
         print(f"Saved to S3 with key: {s3_key}")
         
         # Update schematic record with both S3 path and cached data

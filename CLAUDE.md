@@ -38,7 +38,7 @@ CognizEDA2/
 ├── backend/
 │   ├── api/         # FastAPI endpoints
 │   ├── db/          # Models and operations
-│   ├── services/    # Business logic (KiCadService)
+│   ├── services/    # Business logic (SchematicService, PCBService, etc.)
 │   └── main.py
 ├── frontend/
 │   ├── src/
