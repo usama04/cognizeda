@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { Line, Circle } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { useCanvasStore } from '../../stores/canvasStore';
-import { snapToGrid } from '../../utils/grid';
+import { snapToGrid, getActiveGridSize } from '../../utils/grid';
 
 // Simple ID generation
 const generateId = () => `polyline_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -13,7 +13,7 @@ export const usePolylineTool = (options: { isActive: boolean }) => {
   const [points, setPoints] = useState<{ x: number; y: number }[]>([]);
   const [currentPos, setCurrentPos] = useState<{ x: number; y: number } | null>(null);
   
-  const { gridConfig, addObject } = useCanvasStore();
+  const { gridConfig, addObject, zoom } = useCanvasStore();
 
   // Handle mouse down for regular clicks
   const handleMouseDown = useCallback((e: KonvaEventObject<MouseEvent>) => {
@@ -32,7 +32,9 @@ export const usePolylineTool = (options: { isActive: boolean }) => {
     transform.invert();
     const pos = transform.point(pointer);
     
-    const snappedPos = gridConfig.snap ? snapToGrid(pos, gridConfig.size) : pos;
+    // For symbol editor, use 50 mil (5 pixel) grid to ensure KiCad compatibility
+    const gridSize = 5; // 50 mil = 5 pixels
+    const snappedPos = gridConfig.snap ? snapToGrid(pos, gridSize) : pos;
     
     if (!isDrawing) {
       // Start new polyline
@@ -57,7 +59,9 @@ export const usePolylineTool = (options: { isActive: boolean }) => {
     transform.invert();
     const pos = transform.point(pointer);
     
-    const snappedPos = gridConfig.snap ? snapToGrid(pos, gridConfig.size) : pos;
+    // For symbol editor, use 50 mil (5 pixel) grid
+    const gridSize = 5; // 50 mil = 5 pixels
+    const snappedPos = gridConfig.snap ? snapToGrid(pos, gridSize) : pos;
     setCurrentPos(snappedPos);
   }, [isActive, gridConfig]);
 

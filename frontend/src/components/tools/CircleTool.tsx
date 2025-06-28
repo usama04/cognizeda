@@ -28,7 +28,9 @@ export const useCircleTool = (options: { isActive: boolean }) => {
     transform.invert();
     const pos = transform.point(pointer);
     
-    const snappedPos = gridConfig.snap ? snapToGrid(pos, gridConfig.size) : pos;
+    // For symbol editor, use 50 mil (5 pixel) grid
+    const gridSize = 5; // 50 mil = 5 pixels
+    const snappedPos = gridConfig.snap ? snapToGrid(pos, gridSize) : pos;
     
     setCenterPoint(snappedPos);
     setCurrentRadius(0);

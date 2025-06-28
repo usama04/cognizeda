@@ -621,6 +621,7 @@ export const Canvas: React.FC<CanvasProps> = ({
               scale={1}
               pageSize={isSymbolEditor ? 'A4' : (currentSchematic?.page_size || 'A4')}
               orientation={isSymbolEditor ? 'portrait' : (currentSchematic?.orientation || 'landscape')}
+              isSymbolEditor={isSymbolEditor}
             />
           )}
           
@@ -911,6 +912,13 @@ export const Canvas: React.FC<CanvasProps> = ({
       {selectedObjects.length > 0 && mode === CanvasMode.SELECT && (
         <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm">
           Use arrow keys to move • Press Space to rotate components • Hold Shift for fine movement • Hold Ctrl for large steps
+        </div>
+      )}
+      
+      {/* Symbol editor grid constraint notice */}
+      {isSymbolEditor && hasActiveSymbol && (
+        <div className="absolute top-4 right-4 bg-yellow-500 text-white px-3 py-1 rounded text-xs">
+          Symbol editor uses 50 mil (1.27mm) grid for KiCad compatibility
         </div>
       )}
       

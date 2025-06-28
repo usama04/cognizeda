@@ -17,6 +17,12 @@ export const useArcTool = (options: { isActive: boolean }) => {
   const [currentPos, setCurrentPos] = useState<{ x: number; y: number } | null>(null);
   
   const { gridConfig, addObject } = useCanvasStore();
+  
+  // For symbol editor, use coarser grid to ensure KiCad compatibility
+  const getSymbolEditorGrid = () => {
+    // In symbol editor, use minimum 50 mil (5 pixel) grid
+    return Math.max(5, gridConfig.size / 2);
+  };
 
   const calculateAngle = (center: { x: number; y: number }, point: { x: number; y: number }) => {
     const dx = point.x - center.x;
@@ -39,7 +45,9 @@ export const useArcTool = (options: { isActive: boolean }) => {
     transform.invert();
     const pos = transform.point(pointer);
     
-    const snappedPos = gridConfig.snap ? snapToGrid(pos, gridConfig.size) : pos;
+    // Use coarser grid for symbol editor
+    const symbolGrid = getSymbolEditorGrid();
+    const snappedPos = gridConfig.snap ? snapToGrid(pos, symbolGrid) : pos;
     
     if (!step) {
       // First click - set center

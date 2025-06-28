@@ -8,9 +8,10 @@ interface GridProps {
   scale: number;
   pageSize?: string;
   orientation?: string;
+  isSymbolEditor?: boolean;
 }
 
-export const Grid: React.FC<GridProps> = ({ width, height, config, scale, pageSize = 'A4', orientation = 'landscape' }) => {
+export const Grid: React.FC<GridProps> = ({ width, height, config, scale, pageSize = 'A4', orientation = 'landscape', isSymbolEditor = false }) => {
   if (!config.visible) {
     return null;
   }
@@ -64,44 +65,75 @@ export const Grid: React.FC<GridProps> = ({ width, height, config, scale, pageSi
   // Determine which grid levels to show based on zoom
   const gridLevels = [];
   
-  // Sub-grid levels (finer grids) - KiCad compatible
-  if (zoomLevel > 3) {
-    // Show 25 mil (0.635mm) grid when highly zoomed in
-    // 25 mil = 1/4 of 100 mil = 2.5 pixels
+  if (isSymbolEditor) {
+    // Symbol editor grid configuration
+    // For symbol editor, show 50 mil as the fine grid and 100 mil as main
+    if (zoomLevel > 1.0) {
+      // Show 50 mil grid when zoomed in enough
+      gridLevels.push({
+        size: baseGridSize / 2, // 50 mil = 5 pixels
+        color: config.color,
+        strokeWidth: 0.4,
+        opacity: 0.5
+      });
+    }
+    
+    // Show 100 mil grid as main grid
     gridLevels.push({
-      size: baseGridSize / 4, // 25 mil = 2.5 pixels
+      size: baseGridSize, // 100 mil = 10 pixels
       color: config.color,
-      strokeWidth: 0.3,
-      opacity: 0.3
+      strokeWidth: 0.6,
+      opacity: 0.8
+    });
+    
+    // Show 500 mil grid as major grid
+    gridLevels.push({
+      size: config.majorSize, // 500 mil = 50 pixels
+      color: config.majorColor,
+      strokeWidth: 1.0,
+      opacity: 1.0
+    });
+  } else {
+    // Schematic editor grid configuration
+    // Sub-grid levels (finer grids) - KiCad compatible
+    if (zoomLevel > 3) {
+      // Show 25 mil (0.635mm) grid when highly zoomed in
+      // 25 mil = 1/4 of 100 mil = 2.5 pixels
+      gridLevels.push({
+        size: baseGridSize / 4, // 25 mil = 2.5 pixels
+        color: config.color,
+        strokeWidth: 0.3,
+        opacity: 0.3
+      });
+    }
+    
+    if (zoomLevel > 1.5) {
+      // Show 50 mil (1.27mm) grid at medium zoom
+      // 50 mil = 1/2 of 100 mil = 5 pixels
+      gridLevels.push({
+        size: baseGridSize / 2, // 50 mil = 5 pixels
+        color: config.color,
+        strokeWidth: 0.4,
+        opacity: 0.5
+      });
+    }
+    
+    // Main grid (always visible) - 100 mil
+    gridLevels.push({
+      size: baseGridSize, // 100 mil = 10 pixels
+      color: config.color,
+      strokeWidth: 0.6,
+      opacity: 0.8
+    });
+    
+    // Major grid (every 5th line of main grid) - 500 mil
+    gridLevels.push({
+      size: config.majorSize, // 500 mil = 50 pixels
+      color: config.majorColor,
+      strokeWidth: 1.0,
+      opacity: 1.0
     });
   }
-  
-  if (zoomLevel > 1.5) {
-    // Show 50 mil (1.27mm) grid at medium zoom
-    // 50 mil = 1/2 of 100 mil = 5 pixels
-    gridLevels.push({
-      size: baseGridSize / 2, // 50 mil = 5 pixels
-      color: config.color,
-      strokeWidth: 0.4,
-      opacity: 0.5
-    });
-  }
-  
-  // Main grid (always visible) - 100 mil
-  gridLevels.push({
-    size: baseGridSize, // 100 mil = 10 pixels
-    color: config.color,
-    strokeWidth: 0.6,
-    opacity: 0.8
-  });
-  
-  // Major grid (every 5th line of main grid) - 500 mil
-  gridLevels.push({
-    size: config.majorSize, // 500 mil = 50 pixels
-    color: config.majorColor,
-    strokeWidth: 1.0,
-    opacity: 1.0
-  });
   
   // Draw each grid level
   gridLevels.forEach((level, levelIndex) => {

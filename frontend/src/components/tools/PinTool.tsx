@@ -50,16 +50,15 @@ export const usePinTool = (options: { isActive: boolean }) => {
     const pos = transform.point(pointer);
     
     if (gridConfig.snap) {
-      // Use appropriate grid size based on zoom level
-      // For pins, we should prefer finer grids when zoomed in to allow precise placement
-      const useFinestGrid = e.evt.altKey; // Alt key forces finest grid
-      const activeGridSize = getActiveGridSize(gridConfig.size, zoom, useFinestGrid);
-      const snappedPos = snapToGrid(pos, activeGridSize);
+      // For symbol editor pins, ALWAYS use 50 mil (5 pixel) grid
+      // This ensures pins align with KiCad's connection grid
+      const gridSize = 5; // 50 mil = 5 pixels
+      const snappedPos = snapToGrid(pos, gridSize);
       setCurrentPosition(snappedPos);
     } else {
       setCurrentPosition(pos);
     }
-  }, [isActive, gridConfig, zoom]);
+  }, [isActive, gridConfig]);
 
   const handleMouseDown = useCallback((e: KonvaEventObject<MouseEvent>) => {
     if (!isActive || !currentPosition) return;

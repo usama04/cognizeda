@@ -6,7 +6,7 @@ from datetime import datetime
 
 from db.database import get_db
 from db.ops import PCBOps
-from services.kicad import KiCadService
+from services.kicad import PCBService
 
 router = APIRouter(prefix="/pcbs", tags=["pcbs"])
 
@@ -108,13 +108,13 @@ async def upload_pcb_file(
         content = await file.read()
         
         # Initialize KiCad service
-        kicad_service = KiCadService(project_id=pcb.project_id)
+        pcb_service = PCBService(project_id=pcb.project_id)
         
         # Parse the PCB file
-        pcb_data = await kicad_service.parse_pcb(content)
+        pcb_data = await pcb_service.parse_pcb(content)
         
         # Save to S3
-        s3_path = await kicad_service.save_pcb_to_s3(pcb_id, content)
+        s3_path = await pcb_service.save_pcb_to_s3(pcb_id, content)
         
         # Extract dimensions
         width = pcb_data.get("dimensions", {}).get("width", 0)
@@ -188,8 +188,8 @@ async def download_pcb(
     
     try:
         # Get presigned URL
-        kicad_service = KiCadService(project_id=pcb.project_id)
-        download_url = await kicad_service.s3_handler.get_presigned_url(
+        pcb_service = PCBService(project_id=pcb.project_id)
+        download_url = await pcb_service.s3_handler.get_presigned_url(
             pcb.s3_file_path,
             expiration=3600
         )
@@ -241,10 +241,10 @@ async def delete_pcb(
         # Delete associated S3 files
         pcb = await PCBOps.get_by_id(db, pcb_id)
         if pcb and pcb.s3_file_path:
-            kicad_service = KiCadService(project_id=pcb.project_id)
-            await kicad_service.s3_handler.delete_file(pcb.s3_file_path)
+            pcb_service = PCBService(project_id=pcb.project_id)
+            await pcb_service.s3_handler.delete_file(pcb.s3_file_path)
             if pcb.s3_preview_path:
-                await kicad_service.s3_handler.delete_file(pcb.s3_preview_path)
+                await pcb_service.s3_handler.delete_file(pcb.s3_preview_path)
         
         success = await PCBOps.delete(db, pcb_id)
         if not success:
@@ -279,13 +279,13 @@ async def duplicate_pcb(
         # Copy S3 file if exists
         original_pcb = await PCBOps.get_by_id(db, pcb_id)
         if original_pcb and original_pcb.s3_file_path:
-            kicad_service = KiCadService(project_id=new_pcb.project_id)
+            pcb_service = PCBService(project_id=new_pcb.project_id)
             
             # Get original file content
-            content = await kicad_service.get_pcb_from_s3(original_pcb.s3_file_path)
+            content = await pcb_service.get_pcb_from_s3(original_pcb.s3_file_path)
             
             # Save to new location
-            new_s3_path = await kicad_service.save_pcb_to_s3(new_pcb.id, content)
+            new_s3_path = await pcb_service.save_pcb_to_s3(new_pcb.id, content)
             
             # Update new PCB with S3 path
             await PCBOps.update(db, new_pcb.id, s3_file_path=new_s3_path)
