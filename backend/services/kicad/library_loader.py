@@ -6,6 +6,7 @@ import uuid
 from typing import List, Dict, Any, Optional
 from pathlib import Path
 import tempfile
+import re
 from kiutils.symbol import SymbolLib
 from kiutils.footprint import Footprint as KiFootprint
 
@@ -194,7 +195,22 @@ class LibraryLoader:
         
         # Get symbol data as raw text (the way KiCad stores it)
         try:
-            symbol_data = symbol.to_sexpr() if hasattr(symbol, 'to_sexpr') else str(symbol)
+            # If the symbol has a to_sexpr method, use it but verify completeness
+            if hasattr(symbol, 'to_sexpr'):
+                symbol_data = symbol.to_sexpr()
+                
+                # Verify the symbol data is complete by checking parentheses balance
+                open_count = symbol_data.count('(')
+                close_count = symbol_data.count(')')
+                
+                if open_count != close_count:
+                    logger.warning(f"Symbol {symbol_id} has unbalanced parentheses ({open_count} open, {close_count} close), trying alternate extraction")
+                    # Fall back to manual extraction
+                    symbol_data = self._manually_extract_symbol_data(symbol)
+            else:
+                # No to_sexpr method, use manual extraction
+                symbol_data = self._manually_extract_symbol_data(symbol)
+                
         except Exception as e:
             logger.warning(f"Could not convert symbol to sexpr: {e}")
             symbol_data = str(symbol)
@@ -324,4 +340,107 @@ class LibraryLoader:
         stop_words = {'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for'}
         tags = [w for w in words if len(w) > 2 and w not in stop_words]
         
-        return tags[:10]  # Limit to 10 tags 
+        return tags[:10]  # Limit to 10 tags
+    
+    def _manually_extract_symbol_data(self, symbol: Any) -> str:
+        """
+        Manually extract complete symbol data including all sub-units
+        """
+        try:
+            # Build the symbol definition manually
+            lines = []
+            
+            # Get symbol ID
+            symbol_id = getattr(symbol, 'id', None) or getattr(symbol, 'libName', None) or getattr(symbol, 'entryName', None) or "Unknown"
+            
+            # Start main symbol
+            lines.append(f'(symbol "{symbol_id}"')
+            
+            # Add pin numbers/names settings if present
+            if hasattr(symbol, 'pinNumbers'):
+                lines.append(f'  (pin_numbers hide)')
+            if hasattr(symbol, 'pinNames'):
+                lines.append(f'  (pin_names (offset {getattr(symbol.pinNames, "offset", 0)}))')
+            
+            # Add flags
+            lines.append(f'  (in_bom {"yes" if getattr(symbol, "inBom", True) else "no"})')
+            lines.append(f'  (on_board {"yes" if getattr(symbol, "onBoard", True) else "no"})')
+            
+            # Add properties
+            if hasattr(symbol, 'properties') and symbol.properties:
+                for i, prop in enumerate(symbol.properties):
+                    if hasattr(prop, 'key') and hasattr(prop, 'value'):
+                        lines.append(f'  (property "{prop.key}" "{prop.value}" (id {i}) (at 0 0 0)')
+                        lines.append(f'    (effects (font (size 1.27 1.27))))')
+            
+            # Add symbol units (sub-symbols)
+            if hasattr(symbol, 'symbols'):
+                for sub_symbol in symbol.symbols:
+                    # Recursively extract sub-symbol
+                    sub_lines = self._extract_sub_symbol(sub_symbol, indent=1)
+                    lines.extend(sub_lines)
+            
+            # Close main symbol
+            lines.append(')')
+            
+            return '\n'.join(lines)
+            
+        except Exception as e:
+            logger.error(f"Error manually extracting symbol data: {e}")
+            # Fall back to string representation
+            return str(symbol)
+    
+    def _extract_sub_symbol(self, sub_symbol: Any, indent: int = 0) -> List[str]:
+        """
+        Extract a sub-symbol (like R_0_1, R_1_1) with proper indentation
+        """
+        lines = []
+        indent_str = '  ' * indent
+        
+        try:
+            # Get sub-symbol ID
+            sub_id = getattr(sub_symbol, 'id', 'Unknown')
+            lines.append(f'{indent_str}  (symbol "{sub_id}"')
+            
+            # Add graphical items
+            if hasattr(sub_symbol, 'rectangles'):
+                for rect in sub_symbol.rectangles:
+                    lines.append(f'{indent_str}    (rectangle (start {rect.start.X} {rect.start.Y}) (end {rect.end.X} {rect.end.Y})')
+                    lines.append(f'{indent_str}      (stroke (width 0.254) (type default))')
+                    lines.append(f'{indent_str}      (fill (type none))')
+                    lines.append(f'{indent_str}    )')
+            
+            if hasattr(sub_symbol, 'polylines'):
+                for poly in sub_symbol.polylines:
+                    pts_str = ' '.join([f'(xy {pt.X} {pt.Y})' for pt in poly.points])
+                    lines.append(f'{indent_str}    (polyline')
+                    lines.append(f'{indent_str}      (pts {pts_str})')
+                    lines.append(f'{indent_str}      (stroke (width 0) (type default))')
+                    lines.append(f'{indent_str}      (fill (type none))')
+                    lines.append(f'{indent_str}    )')
+            
+            if hasattr(sub_symbol, 'circles'):
+                for circle in sub_symbol.circles:
+                    lines.append(f'{indent_str}    (circle (center {circle.center.X} {circle.center.Y}) (radius {circle.radius})')
+                    lines.append(f'{indent_str}      (stroke (width 0.254) (type default))')
+                    lines.append(f'{indent_str}      (fill (type none))')
+                    lines.append(f'{indent_str}    )')
+            
+            # Add pins
+            if hasattr(sub_symbol, 'pins'):
+                for pin in sub_symbol.pins:
+                    pin_type = getattr(pin, 'electricalType', 'passive')
+                    pin_style = getattr(pin, 'graphicStyle', 'line')
+                    lines.append(f'{indent_str}    (pin {pin_type} {pin_style} (at {pin.position.X} {pin.position.Y} {getattr(pin, "angle", 0)}) (length {pin.length})')
+                    lines.append(f'{indent_str}      (name "{pin.name}" (effects (font (size 1.27 1.27))))')
+                    lines.append(f'{indent_str}      (number "{pin.number}" (effects (font (size 1.27 1.27))))')
+                    lines.append(f'{indent_str}    )')
+            
+            # Close sub-symbol
+            lines.append(f'{indent_str}  )')
+            
+        except Exception as e:
+            logger.error(f"Error extracting sub-symbol: {e}")
+            lines = [f'{indent_str}  (symbol "error")']
+        
+        return lines 

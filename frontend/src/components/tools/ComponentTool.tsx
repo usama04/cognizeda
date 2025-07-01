@@ -105,7 +105,10 @@ export const useComponentTool = ({
       value: selectedComponent.name,
       componentId: selectedComponent.id,
       // Store the component data for rendering
-      componentData: selectedComponent,
+      componentData: {
+        ...selectedComponent,
+        symbol_data: selectedComponent.symbol_data  // Ensure symbol_data is included
+      },
       // Store pin information for connections
       pins: getComponentPins(selectedComponent, snappedPoint.x, snappedPoint.y, rotation),
     };
