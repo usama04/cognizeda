@@ -84,6 +84,17 @@ interface CanvasStore {
 
 ## Recent Fixes
 
+### Schematic Generation Overhaul (July 2025)
+**Problem**: The `kiutils` library was consistently producing corrupted `.kicad_sch` files, leading to parsing errors in KiCad. The primary issue was the separation of symbol instances from their properties and incorrect `lib_symbols` formatting. Previous attempts to patch the output with complex regex were brittle and failing.
+**Solution**:
+- **Abandoned `kiutils` for Schematic Generation**: The entire schematic generation process in `SchematicService` was refactored to abandon the `kiutils` library.
+- **Programmatic String Construction**: The `.kicad_sch` file is now built programmatically as a string, S-expression by S-expression. This provides full control over the output format, ensuring correctness and compliance with the KiCad specification.
+- **Correct Symbol and Property Structure**: The new implementation generates a single, clean `(lib_symbols)` section and correctly nests all `(property ...)` definitions within their parent `(symbol ...)` instances.
+- **Code Simplification**: This refactoring allowed for the removal of numerous complex, regex-based helper functions (e.g., `_fix_kiutils_lib_symbols`, `_fix_symbol_parentheses`, etc.) and obsolete helper methods. The `SchematicService` is now significantly simpler and more maintainable.
+- **API and Service-Level Bug Fixes**:
+  - Corrected S3 upload/download calls in `SchematicService` to use the proper `s3_handler` methods.
+  - Removed a redundant `orientation` parameter from the `create_schematic_from_canvas` API endpoint in `schematics.py`.
+
 ### Symbol Editor Implementation (June 2025)
 **Problem**: Symbol Editor was not saving symbols properly, and couldn't load KiCad symbols
 **Solution**:

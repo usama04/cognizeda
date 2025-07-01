@@ -315,7 +315,6 @@ async def update_schematic_from_canvas(
         kicad_content = await schematic_service.create_schematic_from_canvas(
             canvas_data, 
             page_size=schematic.page_size,
-            orientation=schematic.orientation,
             db_session=db
         )
         

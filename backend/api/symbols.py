@@ -7,6 +7,7 @@ from kiutils.items.common import Position
 import tempfile
 import logging
 import uuid
+import re
 
 from db.database import get_db
 from db.ops.component_ops import ComponentOps
@@ -603,22 +604,39 @@ async def save_symbol_to_s3(
         # This prevents double-wrapping when embedding in schematics
         symbol_data_for_db = request.symbol_content
         if '(kicad_symbol_lib' in symbol_data_for_db and '(symbol' in symbol_data_for_db:
-            # Extract just the inner symbol definition
-            start_idx = symbol_data_for_db.find('(symbol')
-            if start_idx >= 0:
+            # Find the main symbol and extract it WITH all sub-units
+            symbol_match = re.search(r'\(symbol\s+"[^"]+"[^\(]*\(', symbol_data_for_db)
+            if symbol_match:
+                start_idx = symbol_match.start()
+                
+                # Track parentheses properly to get the COMPLETE symbol including sub-units
                 paren_count = 0
                 i = start_idx
+                in_quotes = False
+                
                 while i < len(symbol_data_for_db):
-                    if symbol_data_for_db[i] == '(':
-                        paren_count += 1
-                    elif symbol_data_for_db[i] == ')':
-                        paren_count -= 1
-                        if paren_count == 0:
-                            # Found the matching closing parenthesis
-                            symbol_data_for_db = symbol_data_for_db[start_idx:i+1]
-                            logger.info("Extracted symbol definition for database storage")
-                            break
+                    char = symbol_data_for_db[i]
+                    
+                    # Handle quotes to avoid counting parentheses inside strings
+                    if char == '"' and (i == 0 or symbol_data_for_db[i-1] != '\\'):
+                        in_quotes = not in_quotes
+                    
+                    if not in_quotes:
+                        if char == '(':
+                            paren_count += 1
+                        elif char == ')':
+                            paren_count -= 1
+                            if paren_count == 0:
+                                # Found the matching closing parenthesis for the main symbol
+                                symbol_data_for_db = symbol_data_for_db[start_idx:i+1]
+                                logger.info(f"Extracted complete symbol definition for database storage, length: {len(symbol_data_for_db)}")
+                                break
                     i += 1
+                
+                if paren_count != 0:
+                    logger.warning(f"Unbalanced parentheses when extracting symbol, using full content")
+                    # Fall back to using the full content
+                    pass
         
         # Update component with symbol data and merged properties
         component = await ComponentOps.update(
