@@ -74,6 +74,7 @@ export interface CanvasObject {
   selected: boolean;
   locked: boolean;
   visible: boolean;
+  properties?: any;
   // Additional properties for different object types
   text?: string;
   fontSize?: number;
@@ -83,6 +84,7 @@ export interface CanvasObject {
   // Wire-specific properties
   points?: Point[];
   width?: number;
+  height?: number;
   color?: string;
   net?: string;
   // Component-specific properties

@@ -122,6 +122,10 @@ export const useArcTool = (options: { isActive: boolean }) => {
     }
   }, [isActive, step, centerPoint]);
 
+  const handleMouseUp = () => {
+    // This tool progresses on mouse down, but we need this for the canvas handler
+  };
+
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (!isActive) return;
     
@@ -203,6 +207,7 @@ export const useArcTool = (options: { isActive: boolean }) => {
     step,
     handleMouseDown,
     handleMouseMove,
+    handleMouseUp,
     renderPreview,
   };
 };

@@ -33,14 +33,75 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
     ? objects.find(obj => obj.id === selectedObjects[0]) || null
     : null;
 
+  const normalizeAndCenterObjects = (objs: CanvasObject[]): CanvasObject[] => {
+    if (objs.length === 0) {
+      return [];
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    objs.forEach(obj => {
+      // Consider different object types for bounding box calculation
+      if (obj.type === 'rectangle' && obj.width && obj.height) {
+        minX = Math.min(minX, obj.x);
+        minY = Math.min(minY, obj.y);
+        maxX = Math.max(maxX, obj.x + obj.width);
+        maxY = Math.max(maxY, obj.y + obj.height);
+      } else if (obj.type === 'circle' && obj.properties?.radius) {
+        minX = Math.min(minX, obj.x - obj.properties.radius);
+        minY = Math.min(minY, obj.y - obj.properties.radius);
+        maxX = Math.max(maxX, obj.x + obj.properties.radius);
+        maxY = Math.max(maxY, obj.y + obj.properties.radius);
+      } else if (obj.type === 'pin') {
+        minX = Math.min(minX, obj.x);
+        minY = Math.min(minY, obj.y);
+        maxX = Math.max(maxX, obj.x);
+        maxY = Math.max(maxY, obj.y);
+      } else if (obj.type === 'polyline' && obj.points) {
+        obj.points.forEach(p => {
+          minX = Math.min(minX, p.x);
+          minY = Math.min(minY, p.y);
+          maxX = Math.max(maxX, p.x);
+          maxY = Math.max(maxY, p.y);
+        });
+      }
+    });
+
+    if (!isFinite(minX)) {
+      return objs; // No drawable objects found
+    }
+
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+
+    return objs.map(obj => {
+      const newObj = { ...obj };
+      newObj.x -= centerX;
+      newObj.y -= centerY;
+      
+      if (newObj.type === 'polyline' && newObj.points) {
+        newObj.points = newObj.points.map(p => ({
+          x: p.x - centerX,
+          y: p.y - centerY,
+        }));
+      }
+      return newObj;
+    });
+  };
+
   const handleSave = async () => {
     if (!currentSymbol || !project) return;
     
     setIsSaving(true);
     try {
+      const normalizedObjects = normalizeAndCenterObjects(objects);
+
       // Get the KiCad symbol file content
       const canvasData = {
-        objects,
+        objects: normalizedObjects,
         symbol_name: currentSymbol.symbol_name,
         reference: currentSymbol.reference_prefix,
         value: currentSymbol.name
@@ -69,7 +130,7 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
         console.error('Failed to generate KiCad symbol');
         alert('Failed to generate KiCad symbol');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to save symbol:', error);
       alert('Failed to save symbol: ' + error.message);
     } finally {
@@ -81,9 +142,10 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
     if (!currentSymbol) return;
     
     try {
+      const normalizedObjects = normalizeAndCenterObjects(objects);
       // Get canvas objects and prepare data
       const canvasData = {
-        objects,
+        objects: normalizedObjects,
         symbol_name: currentSymbol.symbol_name,
         reference: currentSymbol.reference_prefix,
         value: currentSymbol.name
@@ -104,7 +166,7 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
       } else {
         console.error('Failed to generate symbol');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error generating KiCad symbol:', error);
     }
   };
@@ -155,7 +217,7 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
     // Only load if there's actual symbol data
     if (component.symbol_data && component.symbol_data !== '{}') {
       // Check if it's KiCad format
-      if (component.symbol_data.trim().startsWith('(')) {
+      if (typeof component.symbol_data === 'string' && component.symbol_data.trim().startsWith('(')) {
         console.log('Symbol has KiCad format data, parsing...');
         try {
           const result = await symbolApi.parseKicadToCanvas(component.symbol_data);
@@ -165,13 +227,15 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
             console.error('Failed to parse KiCad symbol');
             alert('Failed to parse KiCad symbol');
           }
-        } catch (error) {
+        } catch (error: any) {
           console.error('Error parsing KiCad symbol:', error);
           alert('Error loading symbol: ' + error.message);
         }
       } else {
         // Try loading as JSON
-        loadSymbolToCanvas(component.symbol_data);
+        if (typeof component.symbol_data === 'string') {
+          loadSymbolToCanvas(component.symbol_data);
+        }
       }
     }
   };
@@ -284,6 +348,10 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
                 width: Math.abs(x2 - x1),
                 height: Math.abs(y2 - y1),
                 rotation: 0,
+                selected: false,
+                locked: false,
+                visible: true,
+                layerId: 'default',
                 properties: {}
               });
             } else if (shape.type === 'circle' && shape.center) {
@@ -293,6 +361,10 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
                 x: shape.center[0] * SCALE + centerX,
                 y: -shape.center[1] * SCALE + centerY,
                 rotation: 0,
+                selected: false,
+                locked: false,
+                visible: true,
+                layerId: 'default',
                 properties: {
                   radius: shape.radius * SCALE || 50
                 }
@@ -310,6 +382,10 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
                 y: 0,
                 points: points,
                 rotation: 0,
+                selected: false,
+                locked: false,
+                visible: true,
+                layerId: 'default',
                 properties: {}
               });
             } else if (shape.type === 'arc') {
@@ -333,6 +409,10 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
                   { x: endX, y: endY }
                 ],
                 rotation: 0,
+                selected: false,
+                locked: false,
+                visible: true,
+                layerId: 'default',
                 properties: { isArc: true }
               });
             }
@@ -370,6 +450,10 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
               x: px,
               y: py,
               rotation: canvasAngle,
+              selected: false,
+              locked: false,
+              visible: true,
+              layerId: 'default',
               properties: {
                 pinNumber: pin.number || '1',
                 pinName: pin.name || '~',
@@ -423,6 +507,10 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
                   width: Math.abs(x2 - x1),
                   height: Math.abs(y2 - y1),
                   rotation: 0,
+                  selected: false,
+                  locked: false,
+                  visible: true,
+                  layerId: 'default',
                   properties: {}
                 });
               } else if (shape.type === 'circle' && shape.center) {
@@ -432,6 +520,10 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
                   x: shape.center[0] * SCALE + 400,
                   y: -shape.center[1] * SCALE + 300,
                   rotation: 0,
+                  selected: false,
+                  locked: false,
+                  visible: true,
+                  layerId: 'default',
                   properties: {
                     radius: shape.radius * SCALE || 50
                   }
@@ -449,6 +541,10 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
                   y: 0,
                   points: points,
                   rotation: 0,
+                  selected: false,
+                  locked: false,
+                  visible: true,
+                  layerId: 'default',
                   properties: {}
                 });
               }
@@ -479,6 +575,10 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
                 x: px,
                 y: py,
                 rotation: canvasAngle,
+                selected: false,
+                locked: false,
+                visible: true,
+                layerId: 'default',
                 properties: {
                   pinNumber: pin.number,
                   pinName: pin.name,
@@ -492,7 +592,7 @@ export const SymbolEditor: React.FC<SymbolEditorProps> = ({ project, component, 
           }
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to load symbol data:', error);
     }
   };

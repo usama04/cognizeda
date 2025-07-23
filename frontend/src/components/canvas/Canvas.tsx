@@ -18,6 +18,7 @@ import { ArcRenderer, useArcTool } from '../tools/ArcTool';
 import { PolylineRenderer, usePolylineTool } from '../tools/PolylineTool';
 import { TextRenderer, useTextTool } from '../tools/TextTool';
 import { schematicApi } from '../../api/services';
+import { OriginMarker } from './OriginMarker';
 
 interface CanvasProps {
   width: number;
@@ -59,7 +60,6 @@ export const Canvas: React.FC<CanvasProps> = ({
     objects,
     setOffset,
     setZoom,
-    deselectAll,
     selectObject,
   } = useCanvasStore();
 
@@ -315,7 +315,7 @@ export const Canvas: React.FC<CanvasProps> = ({
     }
     
     setIsPanning(false);
-  }, [mode, wireTool, selectionTool]);
+  }, [mode, wireTool, selectionTool, rectangleTool, circleTool, arcTool]);
 
   // Set cursor based on mode
   useEffect(() => {
@@ -364,7 +364,7 @@ export const Canvas: React.FC<CanvasProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       // Only handle keyboard events when canvas is focused or we have selected objects
       // Avoid handling events when user is typing in inputs/textareas
-      const activeElement = document.activeElement;
+      const activeElement = document.activeElement as HTMLElement;
       const isTyping = activeElement?.tagName === 'INPUT' || 
                        activeElement?.tagName === 'TEXTAREA' || 
                        activeElement?.contentEditable === 'true';
@@ -595,7 +595,7 @@ export const Canvas: React.FC<CanvasProps> = ({
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
-        onDblClick={(e) => {
+        onDblClick={() => {
           if (mode === CanvasMode.WIRE) {
             wireTool.handleStageDoubleClick();
           } else if (mode === CanvasMode.POLYLINE && polylineTool.isDrawing) {
@@ -624,6 +624,8 @@ export const Canvas: React.FC<CanvasProps> = ({
               isSymbolEditor={isSymbolEditor}
             />
           )}
+
+          {isSymbolEditor && <OriginMarker />}
           
           {/* Render page border when schematic is active - not for symbol editor */}
           {hasActiveSchematic && currentSchematic && !isSymbolEditor && (
