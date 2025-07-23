@@ -63,15 +63,6 @@ CognizEDA2/
 - **CANVAS STATE** - Source of truth, KiCad generated on-demand
 - **TOOL PATTERN** - Each tool manages own state/events
 
-## Known Issues
-
-### Schematic Symbol Parser (December 2024)
-- Parser returns null for complex symbols IN SCHEMATIC EDITOR (not Symbol Editor)
-- Hardcoded symbols work (R, C, D) but mask the parser failure
-- Components without hardcoded symbols (GND, MCU) show as rectangles in schematics
-- Wire terminals not snapping to component pins
-- Note: Symbol Editor works correctly - this issue only affects schematic canvas rendering
-
 ## Code Conventions
 
 **Backend**: Async FastAPI, Pydantic validation, Repository pattern via "Ops" classes

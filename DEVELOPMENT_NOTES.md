@@ -84,6 +84,13 @@ interface CanvasStore {
 
 ## Recent Fixes
 
+### Custom Symbol Wire Connection Fix (August 2025)
+**Problem**: Wires were not connecting to the pins of custom-created symbols in the exported KiCad schematic. The backend was not correctly calculating the absolute pin positions for these symbols during schematic generation.
+**Solution**:
+- **Enhanced Symbol Pin Parsing**: The `SymbolDataFetcher` service was updated to parse `.kicad_sym` files and extract detailed pin data (number, name, and relative position) for all components.
+- **Pin-Aware Wire Snapping**: The `SchematicService` was refactored to use this parsed pin data. It now calculates the absolute position of each pin on the schematic by combining the component's placement with the pin's relative coordinates from the symbol definition.
+- **Reliable Connections**: A `find_closest_pin` helper function was added to the schematic generation process to snap wire endpoints directly to the calculated absolute pin locations, ensuring correct connections for both standard and custom symbols.
+
 ### Schematic Generation Overhaul (July 2025)
 **Problem**: The `kiutils` library was consistently producing corrupted `.kicad_sch` files, leading to parsing errors in KiCad. The primary issue was the separation of symbol instances from their properties and incorrect `lib_symbols` formatting. Previous attempts to patch the output with complex regex were brittle and failing.
 **Solution**:
