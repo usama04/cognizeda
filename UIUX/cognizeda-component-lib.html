@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CognizEDA - Component Library</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0A0A0A;
+            color: #E5E5E5;
+            line-height: 1.6;
+        }
+        
+        /* Header */
+        .header {
+            background: #111111;
+            border-bottom: 1px solid #222;
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 20px;
+            font-weight: 600;
+            text-decoration: none;
+            color: #E5E5E5;
+        }
+        
+        .logo svg {
+            width: 32px;
+            height: 32px;
+        }
+        
+        .breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .breadcrumb a {
+            color: #999;
+            text-decoration: none;
+        }
+        
+        .breadcrumb a:hover {
+            color: #E5E5E5;
+        }
+        
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        
+        .header-btn {
+            padding: 8px 16px;
+            background: transparent;
+            border: 1px solid #333;
+            border-radius: 4px;
+            color: #E5E5E5;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .header-btn:hover {
+            background: #1A1A1A;
+            border-color: #444;
+        }
+        
+        .header-btn.primary {
+            background: #2563EB;
+            border-color: #2563EB;
+        }
+        
+        .header-btn.primary:hover {
+            background: #1D4ED8;
+        }
+        
+        /* Main Layout */
+        .main-container {
+            display: flex;
+            height: calc(100vh - 65px);
+        }
+        
+        /* Sidebar Filters */
+        .sidebar {
+            width: 280px;
+            background: #111111;
+            border-right: 1px solid #222;
+            overflow-y: auto;
+        }
+        
+        .sidebar-section {
+            padding: 24px;
+            border-bottom: 1px solid #222;
+        }
+        
+        .section-title {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #666;
+            letter-spacing: 0.5px;
+            margin-bottom: 16px;
+        }
+        
+        /* Search */
+        .search-container {
+            position: relative;
+        }
+        
+        .search-input {
+            width: 100%;
+            padding: 10px 12px 10px 36px;
+            background: #0A0A0A;
+            border: 1px solid #333;
+            border-radius: 4px;
+            color: #E5E5E5;
+            font-size: 14px;
+        }
+        
+        .search-input::placeholder {
+            color: #666;
+        }
+        
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            color: #666;
+        }
+        
+        /* Filters */
+        .filter-group {
+            margin-bottom: 20px;
+        }
+        
+        .filter-label {
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 8px;
+            display: block;
+        }
+        
+        .filter-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 0;
+            cursor: pointer;
+            font-size: 13px;
+            color: #999;
+            transition: color 0.2s;
+        }
+        
+        .filter-option:hover {
+            color: #E5E5E5;
+        }
+        
+        .filter-checkbox {
+            width: 16px;
+            height: 16px;
+            background: #0A0A0A;
+            border: 1px solid #333;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .filter-checkbox.checked {
+            background: #2563EB;
+            border-color: #2563EB;
+        }
+        
+        .filter-checkbox.checked::after {
+            content: '✓';
+            color: white;
+            font-size: 10px;
+        }
+        
+        .filter-count {
+            margin-left: auto;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        /* Content Area */
+        .content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        /* Top Bar */
+        .content-header {
+            background: #111111;
+            border-bottom: 1px solid #222;
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .results-info {
+            font-size: 14px;
+            color: #999;
+        }
+        
+        .view-controls {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        
+        .sort-select {
+            padding: 6px 12px;
+            background: #0A0A0A;
+            border: 1px solid #333;
+            border-radius: 4px;
+            color: #E5E5E5;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        
+        .view-toggle {
+            display: flex;
+            gap: 4px;
+            background: #0A0A0A;
+            padding: 2px;
+            border-radius: 4px;
+            border: 1px solid #333;
+        }
+        
+        .view-btn {
+            padding: 4px 8px;
+            background: transparent;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: all 0.2s;
+        }
+        
+        .view-btn.active {
+            background: #1A1A1A;
+            color: #E5E5E5;
+        }
+        
+        /* Component Grid */
+        .component-grid {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        
+        .component-card {
+            background: #111111;
+            border: 1px solid #222;
+            border-radius: 8px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .component-card:hover {
+            border-color: #333;
+            transform: translateY(-2px);
+        }
+        
+        .component-symbol {
+            height: 80px;
+            background: #0A0A0A;
+            border: 1px solid #333;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+        
+        .component-name {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        
+        .component-desc {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 12px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        .component-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .component-library {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .component-stats {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        /* Component Detail Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .modal {
+            background: #111111;
+            border: 1px solid #333;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #222;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .modal-title {
+            font-size: 20px;
+            font-weight: 600;
+        }
+        
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        
+        .modal-close:hover {
+            background: #1A1A1A;
+            color: #E5E5E5;
+        }
+        
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+        
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 32px;
+        }
+        
+        .detail-symbol {
+            background: #0A0A0A;
+            border: 1px solid #333;
+            border-radius: 4px;
+            height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .detail-info {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .info-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .info-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .info-value {
+            font-size: 14px;
+            color: #E5E5E5;
+        }
+        
+        .pin-table {
+            width: 100%;
+            margin-top: 24px;
+            border: 1px solid #333;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .pin-table th {
+            background: #1A1A1A;
+            padding: 8px 12px;
+            text-align: left;
+            font-size: 12px;
+            font-weight: 600;
+            color: #999;
+            border-bottom: 1px solid #333;
+        }
+        
+        .pin-table td {
+            padding: 8px 12px;
+            font-size: 13px;
+            border-bottom: 1px solid #222;
+        }
+        
+        .pin-table tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .modal-footer {
+            padding: 16px 24px;
+            border-top: 1px solid #222;
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+        
+        /* AI Search Assistant */
+        .ai-search-hint {
+            background: #1A1A1A;
+            border: 1px solid #333;
+            border-radius: 4px;
+            padding: 12px;
+            margin-top: 12px;
+            font-size: 12px;
+            color: #999;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .ai-icon {
+            width: 16px;
+            height: 16px;
+            color: #2563EB;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-left">
+            <a href="#" class="logo">
+                <svg viewBox="0 0 32 32" fill="none">
+                    <rect x="4" y="4" width="24" height="24" rx="4" stroke="#2563EB" stroke-width="2"/>
+                    <circle cx="10" cy="10" r="2" fill="#2563EB"/>
+                    <circle cx="22" cy="10" r="2" fill="#2563EB"/>
+                    <circle cx="10" cy="22" r="2" fill="#2563EB"/>
+                    <circle cx="22" cy="22" r="2" fill="#2563EB"/>
+                    <path d="M10 10L22 22M22 10L10 22" stroke="#2563EB" stroke-width="1.5"/>
+                </svg>
+                <span>CognizEDA</span>
+            </a>
+            <nav class="breadcrumb">
+                <a href="#">Home</a>
+                <span>/</span>
+                <span>Component Library</span>
+            </nav>
+        </div>
+        <div class="header-actions">
+            <button class="header-btn">Import Library</button>
+            <button class="header-btn primary">Create Symbol</button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Sidebar Filters -->
+        <aside class="sidebar">
+            <!-- Search -->
+            <div class="sidebar-section">
+                <div class="search-container">
+                    <svg class="search-icon" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
+                    </svg>
+                    <input type="text" class="search-input" placeholder="Search components...">
+                </div>
+                <div class="ai-search-hint">
+                    <svg class="ai-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z"/>
+                    </svg>
+                    <span>Try natural language: "voltage regulator 3.3V"</span>
+                </div>
+            </div>
+
+            <!-- Component Type -->
+            <div class="sidebar-section">
+                <h3 class="section-title">Component Type</h3>
+                <div class="filter-group">
+                    <label class="filter-option">
+                        <div class="filter-checkbox checked"></div>
+                        <span>Passive Components</span>
+                        <span class="filter-count">1,234</span>
+                    </label>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>Active Components</span>
+                        <span class="filter-count">856</span>
+                    </label>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>Integrated Circuits</span>
+                        <span class="filter-count">2,341</span>
+                    </label>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>Connectors</span>
+                        <span class="filter-count">567</span>
+                    </label>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>Power Supplies</span>
+                        <span class="filter-count">234</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Library -->
+            <div class="sidebar-section">
+                <h3 class="section-title">Library</h3>
+                <div class="filter-group">
+                    <label class="filter-option">
+                        <div class="filter-checkbox checked"></div>
+                        <span>Device</span>
+                        <span class="filter-count">890</span>
+                    </label>
+                    <label class="filter-option">
+                        <div class="filter-checkbox checked"></div>
+                        <span>Connector</span>
+                        <span class="filter-count">456</span>
+                    </label>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>MCU_Microchip</span>
+                        <span class="filter-count">234</span>
+                    </label>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>Regulator_Linear</span>
+                        <span class="filter-count">167</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Properties -->
+            <div class="sidebar-section">
+                <h3 class="section-title">Properties</h3>
+                <div class="filter-group">
+                    <div class="filter-label">Package Type</div>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>SMD</span>
+                        <span class="filter-count">2,456</span>
+                    </label>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>Through Hole</span>
+                        <span class="filter-count">1,234</span>
+                    </label>
+                </div>
+                <div class="filter-group">
+                    <div class="filter-label">Pin Count</div>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>2-10</span>
+                        <span class="filter-count">1,567</span>
+                    </label>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>11-50</span>
+                        <span class="filter-count">890</span>
+                    </label>
+                    <label class="filter-option">
+                        <div class="filter-checkbox"></div>
+                        <span>50+</span>
+                        <span class="filter-count">345</span>
+                    </label>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="content">
+            <!-- Content Header -->
+            <div class="content-header">
+                <span class="results-info">Showing 1,890 components</span>
+                <div class="view-controls">
+                    <select class="sort-select">
+                        <option>Most Relevant</option>
+                        <option>Name (A-Z)</option>
+                        <option>Name (Z-A)</option>
+                        <option>Recently Added</option>
+                        <option>Most Used</option>
+                    </select>
+                    <div class="view-toggle">
+                        <button class="view-btn active" title="Grid View">
+                            <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM13 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2h-2z"/>
+                            </svg>
+                        </button>
+                        <button class="view-btn" title="List View">
+                            <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Component Grid -->
+            <div class="component-grid">
+                <!-- Resistor -->
+                <div class="component-card">
+                    <div class="component-symbol">
+                        <svg width="60" height="30" viewBox="0 0 60 30" fill="none" stroke="#666" stroke-width="2">
+                            <path d="M0 15h12l3-10 6 20 6-20 6 20 6-20 6 20 3-10h12"/>
+                        </svg>
+                    </div>
+                    <h3 class="component-name">R - Resistor</h3>
+                    <p class="component-desc">Generic resistor component for current limiting and voltage division</p>
+                    <div class="component-meta">
+                        <span class="component-library">
+                            <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z"/>
+                            </svg>
+                            Device
+                        </span>
+                        <div class="component-stats">
+                            <span class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
+                                    <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
+                                </svg>
+                                12.5k
+                            </span>
+                            <span class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clip-rule="evenodd"/>
+                                </svg>
+                                Popular
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Capacitor -->
+                <div class="component-card">
+                    <div class="component-symbol">
+                        <svg width="60" height="40" viewBox="0 0 60 40" fill="none" stroke="#666" stroke-width="2">
+                            <line x1="24" y1="5" x2="24" y2="35"/>
+                            <line x1="36" y1="5" x2="36" y2="35"/>
+                            <line x1="0" y1="20" x2="24" y2="20"/>
+                            <line x1="36" y1="20" x2="60" y2="20"/>
+                        </svg>
+                    </div>
+                    <h3 class="component-name">C - Capacitor</h3>
+                    <p class="component-desc">Non-polarized capacitor for filtering, decoupling, and energy storage</p>
+                    <div class="component-meta">
+                        <span class="component-library">
+                            <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z"/>
+                            </svg>
+                            Device
+                        </span>
+                        <div class="component-stats">
+                            <span class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
+                                    <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
+                                </svg>
+                                10.2k
+                            </span>
+                            <span class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clip-rule="evenodd"/>
+                                </svg>
+                                Popular
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LED -->
+                <div class="component-card">
+                    <div class="component-symbol">
+                        <svg width="60" height="40" viewBox="0 0 60 40" fill="none" stroke="#666" stroke-width="2">
+                            <path d="M20 20l20-10v20L20 20z"/>
+                            <line x1="40" y1="10" x2="40" y2="30"/>
+                            <line x1="0" y1="20" x2="20" y2="20"/>
+                            <line x1="40" y1="20" x2="60" y2="20"/>
+                            <path d="M25 8l4-4m2 0l4-4" stroke-width="1.5"/>
+                            <path d="M27 8l2-2m2 0l2-2" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+                    <h3 class="component-name">LED</h3>
+                    <p class="component-desc">Light Emitting Diode for visual indicators and lighting</p>
+                    <div class="component-meta">
+                        <span class="component-library">
+                            <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z"/>
+                            </svg>
+                            Device
+                        </span>
+                        <div class="component-stats">
+                            <span class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
+                                    <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
+                                </svg>
+                                8.7k
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Voltage Regulator -->
+                <div class="component-card">
+                    <div class="component-symbol">
+                        <svg width="60" height="40" viewBox="0 0 60 40" fill="none" stroke="#666" stroke-width="2">
+                            <rect x="15" y="10" width="30" height="20"/>
+                            <line x1="0" y1="15" x2="15" y2="15"/>
+                            <line x1="0" y1="25" x2="15" y2="25"/>
+                            <line x1="45" y1="20" x2="60" y2="20"/>
+                            <text x="30" y="23" text-anchor="middle" fill="#666" font-size="10">REG</text>
+                        </svg>
+                    </div>
+                    <h3 class="component-name">LM7805</h3>
+                    <p class="component-desc">5V linear voltage regulator, 1A output current</p>
+                    <div class="component-meta">
+                        <span class="component-library">
+                            <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z"/>
+                            </svg>
+                            Regulator_Linear
+                        </span>
+                        <div class="component-stats">
+                            <span class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
+                                    <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
+                                </svg>
+                                3.4k
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ATmega328 -->
+                <div class="component-card">
+                    <div class="component-symbol">
+                        <svg width="60" height="50" viewBox="0 0 60 50" fill="none" stroke="#666" stroke-width="2">
+                            <rect x="18" y="10" width="24" height="30"/>
+                            <line x1="10" y1="15" x2="18" y2="15"/>
+                            <line x1="10" y1="20" x2="18" y2="20"/>
+                            <line x1="10" y1="25" x2="18" y2="25"/>
+                            <line x1="10" y1="30" x2="18" y2="30"/>
+                            <line x1="10" y1="35" x2="18" y2="35"/>
+                            <line x1="42" y1="15" x2="50" y2="15"/>
+                            <line x1="42" y1="20" x2="50" y2="20"/>
+                            <line x1="42" y1="25" x2="50" y2="25"/>
+                            <line x1="42" y1="30" x2="50" y2="30"/>
+                            <line x1="42" y1="35" x2="50" y2="35"/>
+                            <text x="30" y="28" text-anchor="middle" fill="#666" font-size="8">328P</text>
+                        </svg>
+                    </div>
+                    <h3 class="component-name">ATmega328P</h3>
+                    <p class="component-desc">8-bit AVR microcontroller with 32KB flash memory</p>
+                    <div class="component-meta">
+                        <span class="component-library">
+                            <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z"/>
+                            </svg>
+                            MCU_Microchip
+                        </span>
+                        <div class="component-stats">
+                            <span class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
+                                    <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
+                                </svg>
+                                5.1k
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ground -->
+                <div class="component-card">
+                    <div class="component-symbol">
+                        <svg width="60" height="40" viewBox="0 0 60 40" fill="none" stroke="#666" stroke-width="2">
+                            <line x1="30" y1="5" x2="30" y2="20"/>
+                            <line x1="15" y1="20" x2="45" y2="20"/>
+                            <line x1="20" y1="25" x2="40" y2="25"/>
+                            <line x1="25" y1="30" x2="35" y2="30"/>
+                        </svg>
+                    </div>
+                    <h3 class="component-name">GND</h3>
+                    <p class="component-desc">Ground reference symbol</p>
+                    <div class="component-meta">
+                        <span class="component-library">
+                            <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z"/>
+                            </svg>
+                            Power
+                        </span>
+                        <div class="component-stats">
+                            <span class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
+                                    <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
+                                </svg>
+                                15.3k
+                            </span>
+                            <span class="stat-item">
+                                <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clip-rule="evenodd"/>
+                                </svg>
+                                Popular
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Component Detail Modal (hidden by default) -->
+    <div class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">ATmega328P</h2>
+                <button class="modal-close">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-grid">
+                    <div class="detail-symbol">
+                        <!-- Larger symbol preview -->
+                    </div>
+                    <div class="detail-info">
+                        <div class="info-section">
+                            <span class="info-label">Description</span>
+                            <span class="info-value">8-bit AVR RISC-based microcontroller combines 32KB ISP flash memory with read-while-write capabilities, 1KB EEPROM, 2KB SRAM, 23 general purpose I/O lines</span>
+                        </div>
+                        <div class="info-section">
+                            <span class="info-label">Library</span>
+                            <span class="info-value">MCU_Microchip_ATmega</span>
+                        </div>
+                        <div class="info-section">
+                            <span class="info-label">Reference</span>
+                            <span class="info-value">U</span>
+                        </div>
+                        <div class="info-section">
+                            <span class="info-label">Footprint</span>
+                            <span class="info-value">Package_DIP:DIP-28_W7.62mm</span>
+                        </div>
+                        <div class="info-section">
+                            <span class="info-label">Datasheet</span>
+                            <a href="#" class="info-value" style="color: #2563EB;">http://ww1.microchip.com/downloads/en/DeviceDoc/ATmega328_P%20AVR%20MCU%20with%20picoPower%20Technology%20Data%20Sheet%2040001984A.pdf</a>
+                        </div>
+                    </div>
+                </div>
+                
+                <table class="pin-table">
+                    <thead>
+                        <tr>
+                            <th>Pin</th>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td>
+                            <td>PC6/RESET</td>
+                            <td>I/O</td>
+                            <td>Reset pin / Port C bit 6</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td>PD0/RXD</td>
+                            <td>I/O</td>
+                            <td>UART receive / Port D bit 0</td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td>PD1/TXD</td>
+                            <td>I/O</td>
+                            <td>UART transmit / Port D bit 1</td>
+                        </tr>
+                        <tr>
+                            <td>7</td>
+                            <td>VCC</td>
+                            <td>Power</td>
+                            <td>Power supply</td>
+                        </tr>
+                        <tr>
+                            <td>8</td>
+                            <td>GND</td>
+                            <td>Power</td>
+                            <td>Ground</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button class="header-btn">Edit Symbol</button>
+                <button class="header-btn primary">Add to Schematic</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

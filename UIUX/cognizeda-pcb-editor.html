@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CognizEDA - PCB Editor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0A0A0A;
+            color: #E5E5E5;
+            overflow: hidden;
+        }
+        
+        /* Header */
+        .editor-header {
+            background: #111111;
+            border-bottom: 1px solid #222;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+        }
+        
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+        
+        .back-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #999;
+            text-decoration: none;
+            font-size: 14px;
+            transition: color 0.2s;
+        }
+        
+        .back-btn:hover {
+            color: #E5E5E5;
+        }
+        
+        .project-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .project-name {
+            font-size: 16px;
+            font-weight: 600;
+        }
+        
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .header-btn {
+            padding: 6px 12px;
+            background: transparent;
+            border: 1px solid #333;
+            border-radius: 4px;
+            color: #E5E5E5;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .header-btn:hover {
+            background: #1A1A1A;
+            border-color: #444;
+        }
+        
+        .header-btn.primary {
+            background: #2563EB;
+            border-color: #2563EB;
+        }
+        
+        .header-btn.primary:hover {
+            background: #1D4ED8;
+        }
+        
+        /* Main Layout */
+        .editor-container {
+            display: flex;
+            height: calc(100vh - 48px);
+        }
+        
+        /* Left Toolbar */
+        .left-toolbar {
+            width: 48px;
+            background: #111111;
+            border-right: 1px solid #222;
+            display: flex;
+            flex-direction: column;
+            padding: 8px 0;
+        }
+        
+        .tool-btn {
+            width: 48px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            color: #666;
+            transition: all 0.2s;
+        }
+        
+        .tool-btn:hover {
+            background: #1A1A1A;
+            color: #E5E5E5;
+        }
+        
+        .tool-btn.active {
+            background: #1A1A1A;
+            color: #2563EB;
+        }
+        
+        .tool-btn.active::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 8px;
+            bottom: 8px;
+            width: 3px;
+            background: #2563EB;
+            border-radius: 0 2px 2px 0;
+        }
+        
+        .tool-separator {
+            height: 1px;
+            background: #222;
+            margin: 8px 8px;
+        }
+        
+        /* Layers Panel */
+        .layers-panel {
+            width: 240px;
+            background: #111111;
+            border-right: 1px solid #222;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .panel-header {
+            padding: 16px;
+            border-bottom: 1px solid #222;
+        }
+        
+        .panel-title {
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .layers-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+        }
+        
+        .layer-group {
+            margin-bottom: 20px;
+        }
+        
+        .layer-group-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+        
+        .layer-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .layer-item:hover {
+            background: #1A1A1A;
+        }
+        
+        .layer-checkbox {
+            width: 16px;
+            height: 16px;
+            background: #0A0A0A;
+            border: 1px solid #333;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .layer-checkbox.checked {
+            background: #2563EB;
+            border-color: #2563EB;
+        }
+        
+        .layer-checkbox.checked::after {
+            content: '✓';
+            color: white;
+            font-size: 10px;
+        }
+        
+        .layer-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            border: 1px solid #333;
+        }
+        
+        .layer-name {
+            flex: 1;
+            font-size: 13px;
+        }
+        
+        .layer-visibility {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            cursor: pointer;
+        }
+        
+        /* Canvas Area */
+        .canvas-area {
+            flex: 1;
+            position: relative;
+            background: #000;
+            overflow: hidden;
+        }
+        
+        /* PCB View with copper layers */
+        .pcb-view {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 600px;
+            height: 400px;
+            background: #1B4332;
+            border-radius: 4px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+        }
+        
+        /* Top Controls Bar */
+        .top-controls {
+            position: absolute;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 16px;
+            background: #111111;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 8px 12px;
+        }
+        
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 8px;
+            border-right: 1px solid #333;
+        }
+        
+        .control-group:last-child {
+            border-right: none;
+        }
+        
+        .control-label {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .control-value {
+            font-size: 12px;
+            font-weight: 500;
+            color: #E5E5E5;
+        }
+        
+        .view-toggle {
+            display: flex;
+            gap: 4px;
+        }
+        
+        .view-btn {
+            padding: 4px 8px;
+            background: transparent;
+            border: 1px solid #333;
+            border-radius: 3px;
+            color: #666;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .view-btn.active {
+            background: #1A1A1A;
+            color: #E5E5E5;
+            border-color: #444;
+        }
+        
+        /* Canvas Controls */
+        .canvas-controls {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            display: flex;
+            gap: 8px;
+            background: #111111;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 4px;
+        }
+        
+        .canvas-control-btn {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        
+        .canvas-control-btn:hover {
+            background: #1A1A1A;
+            color: #E5E5E5;
+        }
+        
+        /* Design Rules Panel */
+        .rules-panel {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 280px;
+            background: #111111;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 16px;
+        }
+        
+        .rules-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        
+        .rule-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #222;
+            font-size: 13px;
+        }
+        
+        .rule-item:last-child {
+            border-bottom: none;
+        }
+        
+        .rule-label {
+            color: #999;
+        }
+        
+        .rule-value {
+            color: #E5E5E5;
+            font-weight: 500;
+        }
+        
+        /* Status Bar */
+        .status-bar {
+            position: absolute;
+            bottom: 16px;
+            right: 16px;
+            display: flex;
+            gap: 16px;
+            background: #111111;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 8px 16px;
+            font-size: 12px;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #999;
+        }
+        
+        .status-value {
+            color: #E5E5E5;
+            font-weight: 500;
+        }
+        
+        /* AI Assistant Panel */
+        .ai-panel {
+            width: 400px;
+            background: #111111;
+            border-left: 1px solid #222;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s ease;
+        }
+        
+        .ai-panel.collapsed {
+            transform: translateX(100%);
+        }
+        
+        .ai-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #222;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .ai-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 16px;
+            font-weight: 600;
+        }
+        
+        .ai-status {
+            width: 10px;
+            height: 10px;
+            background: #10B981;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .mode-toggle {
+            display: flex;
+            background: #0A0A0A;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 2px;
+        }
+        
+        .mode-btn {
+            padding: 6px 12px;
+            background: transparent;
+            border: none;
+            color: #666;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        
+        .mode-btn.active {
+            background: #1A1A1A;
+            color: #E5E5E5;
+        }
+        
+        .chat-control-btn {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        
+        .chat-control-btn:hover {
+            background: #1A1A1A;
+            color: #E5E5E5;
+        }
+        
+        /* AI Toggle Button */
+        .ai-toggle-btn {
+            position: absolute;
+            bottom: 24px;
+            right: 24px;
+            width: 56px;
+            height: 56px;
+            background: #2563EB;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(37, 99, 235, 0.3);
+            transition: all 0.2s;
+            display: none;
+        }
+        
+        .ai-toggle-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 24px rgba(37, 99, 235, 0.4);
+        }
+        
+        /* PCB Elements */
+        .pcb-trace {
+            stroke: #C97C5D;
+            stroke-width: 2;
+            fill: none;
+        }
+        
+        .pcb-pad {
+            fill: #FFD700;
+            stroke: #C97C5D;
+            stroke-width: 1;
+        }
+        
+        .pcb-via {
+            fill: #999;
+            stroke: #666;
+            stroke-width: 1;
+        }
+        
+        .pcb-silk {
+            fill: none;
+            stroke: #E5E5E5;
+            stroke-width: 1;
+        }
+        
+        .pcb-component {
+            fill: #333;
+            stroke: #E5E5E5;
+            stroke-width: 1;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="editor-header">
+        <div class="header-left">
+            <a href="#" class="back-btn">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd"/>
+                </svg>
+                <span>Back to Projects</span>
+            </a>
+            <div class="project-info">
+                <span class="project-name">Power Supply Unit / Main Board PCB</span>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button class="header-btn">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M13 7H7v6h6V7z"/>
+                    <path fill-rule="evenodd" d="M7 2a1 1 0 012 0v1h2V2a1 1 0 112 0v1h2a2 2 0 012 2v2h1a1 1 0 110 2h-1v2h1a1 1 0 110 2h-1v2a2 2 0 01-2 2h-2v1a1 1 0 11-2 0v-1H9v1a1 1 0 11-2 0v-1H5a2 2 0 01-2-2v-2H2a1 1 0 110-2h1V9H2a1 1 0 010-2h1V5a2 2 0 012-2h2V2z" clip-rule="evenodd"/>
+                </svg>
+                Update from Schematic
+            </button>
+            <button class="header-btn">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/>
+                </svg>
+                3D View
+            </button>
+            <button class="header-btn primary">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                </svg>
+                Run DRC
+            </button>
+        </div>
+    </header>
+
+    <div class="editor-container">
+        <!-- Left Toolbar -->
+        <div class="left-toolbar">
+            <div class="tool-btn active" title="Select">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>
+                </svg>
+            </div>
+            <div class="tool-btn" title="Route">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 4l4 4m0 0l4 4m-4-4l4-4m-4 4h12"/>
+                </svg>
+            </div>
+            <div class="tool-btn" title="Via">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"/>
+                    <circle cx="12" cy="12" r="8"/>
+                </svg>
+            </div>
+            <div class="tool-btn" title="Zone">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" fill="currentColor" opacity="0.2"/>
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                </svg>
+            </div>
+            <div class="tool-separator"></div>
+            <div class="tool-btn" title="Measure">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 21h18M3 21v-6m0 6l3-3m15 3v-6m0 6l-3-3M3 15h18"/>
+                </svg>
+            </div>
+            <div class="tool-btn" title="Text">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="4 7 4 4 20 4 20 7"/>
+                    <line x1="9" y1="20" x2="15" y2="20"/>
+                    <line x1="12" y1="4" x2="12" y2="20"/>
+                </svg>
+            </div>
+        </div>
+
+        <!-- Layers Panel -->
+        <div class="layers-panel">
+            <div class="panel-header">
+                <h3 class="panel-title">Layers</h3>
+            </div>
+            <div class="layers-list">
+                <div class="layer-group">
+                    <div class="layer-group-title">Copper Layers</div>
+                    <div class="layer-item">
+                        <div class="layer-checkbox checked"></div>
+                        <div class="layer-color" style="background: #C97C5D;"></div>
+                        <span class="layer-name">F.Cu (Top)</span>
+                        <div class="layer-visibility">
+                            <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
+                                <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="layer-item">
+                        <div class="layer-checkbox checked"></div>
+                        <div class="layer-color" style="background: #4A90E2;"></div>
+                        <span class="layer-name">B.Cu (Bottom)</span>
+                        <div class="layer-visibility">
+                            <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
+                                <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="layer-group">
+                    <div class="layer-group-title">Technical Layers</div>
+                    <div class="layer-item">
+                        <div class="layer-checkbox checked"></div>
+                        <div class="layer-color" style="background: #E5E5E5;"></div>
+                        <span class="layer-name">F.SilkS</span>
+                    </div>
+                    <div class="layer-item">
+                        <div class="layer-checkbox"></div>
+                        <div class="layer-color" style="background: #FFD700;"></div>
+                        <span class="layer-name">F.Paste</span>
+                    </div>
+                    <div class="layer-item">
+                        <div class="layer-checkbox checked"></div>
+                        <div class="layer-color" style="background: #7C3AED;"></div>
+                        <span class="layer-name">F.Mask</span>
+                    </div>
+                </div>
+                
+                <div class="layer-group">
+                    <div class="layer-group-title">User Layers</div>
+                    <div class="layer-item">
+                        <div class="layer-checkbox"></div>
+                        <div class="layer-color" style="background: #666;"></div>
+                        <span class="layer-name">Edge.Cuts</span>
+                    </div>
+                    <div class="layer-item">
+                        <div class="layer-checkbox"></div>
+                        <div class="layer-color" style="background: #999;"></div>
+                        <span class="layer-name">Margin</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Canvas Area -->
+        <div class="canvas-area">
+            <!-- Top Controls -->
+            <div class="top-controls">
+                <div class="control-group">
+                    <span class="control-label">Grid:</span>
+                    <span class="control-value">0.5mm</span>
+                </div>
+                <div class="control-group">
+                    <span class="control-label">Units:</span>
+                    <span class="control-value">mm</span>
+                </div>
+                <div class="control-group view-toggle">
+                    <button class="view-btn active">2D</button>
+                    <button class="view-btn">3D</button>
+                </div>
+            </div>
+            
+            <!-- PCB View -->
+            <div class="pcb-view">
+                <svg width="600" height="400" viewBox="0 0 600 400">
+                    <!-- Board outline -->
+                    <rect x="0" y="0" width="600" height="400" rx="4" fill="#1B4332"/>
+                    
+                    <!-- Mounting holes -->
+                    <circle cx="30" cy="30" r="15" fill="#0A0A0A"/>
+                    <circle cx="570" cy="30" r="15" fill="#0A0A0A"/>
+                    <circle cx="30" cy="370" r="15" fill="#0A0A0A"/>
+                    <circle cx="570" cy="370" r="15" fill="#0A0A0A"/>
+                    
+                    <!-- Components -->
+                    <g class="pcb-component">
+                        <rect x="100" y="100" width="60" height="40" rx="2"/>
+                        <text x="130" y="125" text-anchor="middle" fill="#E5E5E5" font-size="10">U1</text>
+                    </g>
+                    
+                    <!-- Traces -->
+                    <path class="pcb-trace" d="M160 120 H250 V180 H320"/>
+                    <path class="pcb-trace" d="M160 130 H230 V200 H340"/>
+                    
+                    <!-- Pads -->
+                    <circle cx="250" cy="150" r="8" class="pcb-pad"/>
+                    <circle cx="270" cy="150" r="8" class="pcb-pad"/>
+                    <circle cx="290" cy="150" r="8" class="pcb-pad"/>
+                    
+                    <!-- Vias -->
+                    <circle cx="300" cy="200" r="4" class="pcb-via"/>
+                    <circle cx="320" cy="200" r="4" class="pcb-via"/>
+                    
+                    <!-- Silkscreen -->
+                    <text x="250" y="130" fill="#E5E5E5" font-size="12" class="pcb-silk">R1</text>
+                    <text x="270" y="130" fill="#E5E5E5" font-size="12" class="pcb-silk">10k</text>
+                </svg>
+            </div>
+            
+            <!-- Design Rules Panel -->
+            <div class="rules-panel">
+                <h3 class="rules-title">Design Rules</h3>
+                <div class="rule-item">
+                    <span class="rule-label">Min Trace Width</span>
+                    <span class="rule-value">0.2mm</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-label">Min Via Size</span>
+                    <span class="rule-value">0.3mm</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-label">Min Clearance</span>
+                    <span class="rule-value">0.2mm</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-label">Min Drill</span>
+                    <span class="rule-value">0.3mm</span>
+                </div>
+            </div>
+            
+            <!-- Canvas Controls -->
+            <div class="canvas-controls">
+                <button class="canvas-control-btn" title="Zoom In">
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
+                        <path fill-rule="evenodd" d="M8 6a1 1 0 011 1v1h1a1 1 0 110 2H9v1a1 1 0 11-2 0V9H6a1 1 0 110-2h1V7a1 1 0 011-1z" clip-rule="evenodd"/>
+                    </svg>
+                </button>
+                <span class="zoom-level" style="padding: 0 8px; font-size: 12px; color: #999;">100%</span>
+                <button class="canvas-control-btn" title="Zoom Out">
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
+                        <path fill-rule="evenodd" d="M6 8a1 1 0 011-1h4a1 1 0 110 2H7a1 1 0 01-1-1z" clip-rule="evenodd"/>
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Status Bar -->
+            <div class="status-bar">
+                <div class="status-item">
+                    <span>X:</span>
+                    <span class="status-value">45.72mm</span>
+                </div>
+                <div class="status-item">
+                    <span>Y:</span>
+                    <span class="status-value">23.15mm</span>
+                </div>
+                <div class="status-item">
+                    <span>Routed:</span>
+                    <span class="status-value">87/124</span>
+                </div>
+            </div>
+            
+            <!-- AI Toggle Button -->
+            <button class="ai-toggle-btn" title="Open AI Assistant">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+                    <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z"/>
+                    <path d="M12 8v4m0 4h.01"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- AI Assistant Panel (same as schematic editor) -->
+        <div class="ai-panel collapsed">
+            <div class="ai-header">
+                <div class="ai-title">
+                    <div class="ai-status"></div>
+                    <span>AI Assistant</span>
+                </div>
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <div class="mode-toggle">
+                        <button class="mode-btn active">Ask</button>
+                        <button class="mode-btn">Agent</button>
+                    </div>
+                    <button class="chat-control-btn" title="Close Panel">
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <!-- Chat content would go here -->
+        </div>
+    </div>
+</body>
+</html>

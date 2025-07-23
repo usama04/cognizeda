@@ -7,6 +7,7 @@ interface PropertiesPanelProps {
   selectedObject?: CanvasObject | null;
   selectedComponent?: ComponentResponse | null;
   onPropertyChange?: (property: string, value: any) => void;
+  isSymbolEditor?: boolean;
 }
 
 export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({

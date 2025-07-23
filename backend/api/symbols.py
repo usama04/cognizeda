@@ -171,36 +171,31 @@ async def parse_canvas_to_kicad(
                     max_x = max(max_x, x + obj.get('width', 0))
                     max_y = max(max_y, y + obj.get('height', 0))
                 elif obj['type'] == 'pin':
-                    # Pin extends from its position
-                    length = obj.get('properties', {}).get('length', 20)
-                    rotation = obj.get('rotation', 0)
-                    
-                    # Calculate pin endpoints based on rotation
-                    if rotation == 0:  # Right
-                        min_x = min(min_x, x - length)
-                        max_x = max(max_x, x)
-                    elif rotation == 90:  # Down
-                        min_y = min(min_y, y)
-                        max_y = max(max_y, y + length)
-                    elif rotation == 180:  # Left
-                        min_x = min(min_x, x)
-                        max_x = max(max_x, x + length)
-                    elif rotation == 270:  # Up
-                        min_y = min(min_y, y - length)
-                        max_y = max(max_y, y)
-                    
-                    min_y = min(min_y, y - 5)
-                    max_y = max(max_y, y + 5)
+                    # For pins, just consider their anchor point for centering
+                    min_x = min(min_x, x)
+                    min_y = min(min_y, y)
+                    max_x = max(max_x, x)
+                    max_y = max(max_y, y)
+                elif obj['type'] == 'polyline' and obj.get('points'):
+                    for pt in obj['points']:
+                        min_x = min(min_x, pt['x'])
+                        min_y = min(min_y, pt['y'])
+                        max_x = max(max_x, pt['x'])
+                        max_y = max(max_y, pt['y'])
                 else:
-                    # Simple bounds for other objects
-                    min_x = min(min_x, x - 10)
-                    min_y = min(min_y, y - 10)
-                    max_x = max(max_x, x + 10)
-                    max_y = max(max_y, y + 10)
+                    # Simple bounds for other objects (circle, text, arc)
+                    radius = obj.get('properties', {}).get('radius', 10) # Default radius for text/arc
+                    min_x = min(min_x, x - radius)
+                    min_y = min(min_y, y - radius)
+                    max_x = max(max_x, x + radius)
+                    max_y = max(max_y, y + radius)
         
-        # Calculate center offset
-        center_x = (min_x + max_x) / 2
-        center_y = (min_y + max_y) / 2
+        # Handle case where there are no objects
+        if not all(map(lambda v: v != float('inf') and v != float('-inf'), [min_x, min_y, max_x, max_y])):
+            center_x, center_y = 0, 0
+        else:
+            center_x = (min_x + max_x) / 2
+            center_y = (min_y + max_y) / 2
         
         # KiCad uses mils (1/1000 inch), 100 mils = 2.54mm
         # Frontend: 1 pixel = 0.254mm (as per backend conversion)
@@ -286,21 +281,9 @@ async def parse_canvas_to_kicad(
                 pin_length = props.get('length', 20) / SCALE  # Convert from pixels
                 
                 # Pin angle in KiCad is the direction the pin extends FROM its position
-                # For a pin on the left side pointing left, canvas has 180, but KiCad needs 0
-                # For a pin on the right side pointing right, canvas has 0, but KiCad needs 180
+                # Canvas angle is the direction it points TO. They are opposites.
                 canvas_angle = obj.get('rotation', 0)
-                
-                # Invert the angle because KiCad angles point INTO the symbol
-                if canvas_angle == 0:  # Right in canvas -> extends left in KiCad
-                    kicad_angle = 180
-                elif canvas_angle == 90:  # Down in canvas -> extends up in KiCad
-                    kicad_angle = 90
-                elif canvas_angle == 180:  # Left in canvas -> extends right in KiCad
-                    kicad_angle = 0
-                elif canvas_angle == 270:  # Up in canvas -> extends down in KiCad  
-                    kicad_angle = 270
-                else:
-                    kicad_angle = (canvas_angle + 180) % 360
+                kicad_angle = (canvas_angle + 180) % 360
                 
                 # No position adjustment needed - KiCad pin position is where pin meets body
                 # The 'length' parameter tells KiCad how far to extend from that point

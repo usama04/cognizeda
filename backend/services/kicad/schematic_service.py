@@ -310,7 +310,9 @@ class SchematicService(BaseKiCadService):
                     if comp_id and comp_id in symbol_data_map:
                         if 'componentData' not in comp:
                             comp['componentData'] = {}
-                        comp['componentData']['symbol_data'] = symbol_data_map[comp_id]
+                        # Store both raw and parsed pin data
+                        comp['componentData']['symbol_data'] = symbol_data_map[comp_id]["raw"]
+                        comp['componentData']['pins'] = symbol_data_map[comp_id]["pins"]
 
             # 3. Build the .kicad_sch string piece by piece
             output = []
@@ -365,9 +367,45 @@ class SchematicService(BaseKiCadService):
                 output.append('')
 
 
+            # Helper to find the closest pin to a point
+            def find_closest_pin(point, components):
+                closest_pin_info = None
+                min_dist = float('inf')
+                
+                for comp in components:
+                    comp_pos = { "x": comp.get("x", 0), "y": comp.get("y", 0) }
+                    pins = comp.get("componentData", {}).get("pins", [])
+                    
+                    for pin in pins:
+                        # Pin position is relative to symbol origin, convert to absolute
+                        pin_pos = pin.get("position", {})
+                        abs_pin_x = comp_pos['x'] + pin_pos.get('x', 0) * 10 # Scale KiCad units to canvas units
+                        abs_pin_y = comp_pos['y'] - pin_pos.get('y', 0) * 10 # Invert Y and scale
+                        
+                        dist = ((point['x'] - abs_pin_x)**2 + (point['y'] - abs_pin_y)**2)**0.5
+                        if dist < min_dist and dist < 20: # 20px snap radius
+                            min_dist = dist
+                            closest_pin_info = {
+                                "x": abs_pin_x,
+                                "y": abs_pin_y
+                            }
+                return closest_pin_info
+
             for wire in wires:
                 points = wire.get("points", [])
                 if len(points) >= 2:
+                    # Snap start and end points of the wire to the nearest pin
+                    start_point = points[0]
+                    end_point = points[-1]
+                    
+                    snapped_start = find_closest_pin(start_point, components)
+                    if snapped_start:
+                        points[0] = snapped_start
+                        
+                    snapped_end = find_closest_pin(end_point, components)
+                    if snapped_end:
+                        points[-1] = snapped_end
+
                     for i in range(len(points) - 1):
                         p1 = points[i]
                         p2 = points[i+1]

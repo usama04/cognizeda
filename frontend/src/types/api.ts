@@ -123,14 +123,17 @@ export interface ComponentCreate {
   component_type?: string;
 }
 
+// Component response from API
 export interface ComponentResponse {
   id: string;
   name: string;
   description: string | null;
-  symbol_name: string;
   reference_prefix: string;
+  symbol_name: string;
+  symbol_data: string | any;
+  footprint_name: string | null;
+  footprint_data: any;
   library_name: string;
-  symbol_data: Record<string, any>;
   properties: Record<string, any> | null;
   datasheet_url: string | null;
   manufacturer: string | null;
