@@ -670,6 +670,106 @@
             background: #1D4ED8;
         }
         
+        /* Component Library Modal (Re-architected from Panel to Modal) */
+        .component-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            /* Hidden by default */
+            display: none; 
+        }
+
+        .component-modal {
+            background: #0A0A0A;
+            border: 1px solid #333;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 1400px;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        .component-modal-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid #222;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .component-modal-title {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .component-modal-close-btn {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 24px;
+            transition: all 0.2s;
+        }
+        .component-modal-close-btn:hover {
+            background: #1A1A1A;
+            color: #E5E5E5;
+        }
+
+        .component-modal-body {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .component-modal-sidebar {
+            width: 280px;
+            background: #111111;
+            border-right: 1px solid #222;
+            overflow-y: auto;
+            padding: 24px;
+            flex-shrink: 0;
+        }
+
+        .component-modal-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .component-modal-grid {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .component-modal-footer {
+            padding: 16px 24px;
+            border-top: 1px solid #222;
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        /* End Component Library Modal Styles */
+        
         /* Properties Popup */
         .properties-popup {
             position: absolute;
@@ -901,43 +1001,14 @@
                     <line x1="7" y1="7" x2="7.01" y2="7"/>
                 </svg>
             </div>
+             <div class="tool-btn" title="Measure">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 21h18M3 21v-6m0 6l3-3m15 3v-6m0 6l-3-3M3 15h18"/>
+                </svg>
+            </div>
         </div>
 
-        <!-- Component Library Panel -->
-        <div class="component-panel">
-            <div class="panel-header">
-                <h3 class="panel-title">Component Library</h3>
-                <input type="text" class="search-box" placeholder="Search components...">
-            </div>
-            <div class="component-list">
-                <div class="component-category">
-                    <div class="category-header">Basic Components</div>
-                    <div class="component-item">
-                        <div class="component-symbol">
-                            <svg width="20" height="10" viewBox="0 0 20 10" fill="none" stroke="#999" stroke-width="1.5">
-                                <path d="M0 5h4l1-3 2 6 2-6 2 6 2-6 2 6 1-3h4"/>
-                            </svg>
-                        </div>
-                        <div class="component-info">
-                            <div class="component-name">Resistor</div>
-                            <div class="component-desc">Generic resistor</div>
-                        </div>
-                    </div>
-                    <div class="component-item">
-                        <div class="component-symbol">
-                            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#999" stroke-width="1.5">
-                                <line x1="8" y1="3" x2="8" y2="17"/>
-                                <line x1="12" y1="3" x2="12" y2="17"/>
-                            </svg>
-                        </div>
-                        <div class="component-info">
-                            <div class="component-name">Capacitor</div>
-                            <div class="component-desc">Non-polarized capacitor</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <!-- Component Library Panel (REMOVED AND REPLACED WITH MODAL) -->
 
         <!-- Canvas Area -->
         <div class="canvas-area">
@@ -1193,6 +1264,55 @@ Output = 2.5V</div>
                         </button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Component Library Modal (Replaces Panel) -->
+    <div class="component-modal-overlay" id="component-library-modal">
+        <div class="component-modal">
+            <div class="component-modal-header">
+                <h2 class="component-modal-title">Component Library</h2>
+                <button class="component-modal-close-btn">&times;</button>
+            </div>
+            <div class="component-modal-body">
+                <aside class="component-modal-sidebar">
+                    <!-- Filters from cognizeda-component-lib.html would go here -->
+                    <div class="sidebar-section">
+                        <h3 class="section-title">Component Type</h3>
+                        <!-- ... filter options ... -->
+                    </div>
+                    <div class="sidebar-section">
+                        <h3 class="section-title">Library</h3>
+                        <!-- ... filter options ... -->
+                    </div>
+                </aside>
+                <div class="component-modal-content">
+                    <div class="content-header">
+                        <!-- Search and sort from cognizeda-component-lib.html -->
+                        <input type="text" class="search-box" placeholder="Search components...">
+                    </div>
+                    <div class="component-modal-grid">
+                        <!-- Grid items from cognizeda-component-lib.html would go here -->
+                        <div class="component-card">
+                            <div class="component-symbol">...</div>
+                            <h3 class="component-name">Resistor</h3>
+                            <p class="component-desc">Generic resistor</p>
+                            <!-- ... -->
+                        </div>
+                         <div class="component-card">
+                            <div class="component-symbol">...</div>
+                            <h3 class="component-name">Capacitor</h3>
+                            <p class="component-desc">Non-polarized capacitor</p>
+                            <!-- ... -->
+                        </div>
+                        <!-- ... more components -->
+                    </div>
+                </div>
+            </div>
+            <div class="component-modal-footer">
+                <button class="header-btn" style="background: transparent; border: 1px solid #333;">Cancel</button>
+                <button class="header-btn primary">Add to Schematic</button>
             </div>
         </div>
     </div>
