@@ -19,6 +19,8 @@ import { PolylineRenderer, usePolylineTool } from '../tools/PolylineTool';
 import { TextRenderer, useTextTool } from '../tools/TextTool';
 import { schematicApi } from '../../api/services';
 import { OriginMarker } from './OriginMarker';
+import { ComponentPropertiesModal } from '../modals/ComponentPropertiesModal';
+import type { CanvasObject } from '../../types/canvas';
 
 interface CanvasProps {
   width: number;
@@ -50,6 +52,8 @@ export const Canvas: React.FC<CanvasProps> = ({
   const [lastPointerPosition, setLastPointerPosition] = useState({ x: 0, y: 0 });
   const [cursorPosition, setCursorPosition] = useState({ x: 0, y: 0 });
   const [totalSchematics, setTotalSchematics] = useState<number>(1);
+  const [isPropertiesModalOpen, setIsPropertiesModalOpen] = useState(false);
+  const [selectedObjectForProperties, setSelectedObjectForProperties] = useState<CanvasObject | null>(null);
 
   const {
     mode,
@@ -61,6 +65,9 @@ export const Canvas: React.FC<CanvasProps> = ({
     setOffset,
     setZoom,
     selectObject,
+    updateObject,
+    deleteObject,
+    duplicateObject,
   } = useCanvasStore();
 
   // Initialize tools - disable some tools in symbol editor
@@ -114,6 +121,15 @@ export const Canvas: React.FC<CanvasProps> = ({
     isActive: mode === CanvasMode.TEXT && isSymbolEditor,
     isSymbolEditor: true,
   });
+
+  // Handle component double-click for properties
+  const handleComponentDoubleClick = useCallback((componentId: string) => {
+    const component = objects.find(obj => obj.id === componentId && obj.type === 'component');
+    if (component) {
+      setSelectedObjectForProperties(component);
+      setIsPropertiesModalOpen(true);
+    }
+  }, [objects]);
 
   // Handle wheel event for zooming
   const handleWheel = useCallback((e: KonvaEventObject<WheelEvent>) => {
@@ -784,7 +800,7 @@ export const Canvas: React.FC<CanvasProps> = ({
                   selectionTool.handleComponentClick(id, event);
                 }
               }}
-              onComponentDoubleClick={onComponentDoubleClick}
+              onComponentDoubleClick={handleComponentDoubleClick}
             />
           )}
           
@@ -937,6 +953,13 @@ export const Canvas: React.FC<CanvasProps> = ({
           Click to add points • Double-click or press Enter to complete • Press Escape to cancel
         </div>
       )}
+
+      {/* Component Properties Modal */}
+      <ComponentPropertiesModal
+        isOpen={isPropertiesModalOpen}
+        onClose={() => setIsPropertiesModalOpen(false)}
+        component={selectedObjectForProperties}
+      />
     </div>
   );
 }; 

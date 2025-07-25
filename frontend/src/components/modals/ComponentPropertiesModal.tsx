@@ -71,50 +71,50 @@ export const ComponentPropertiesModal: React.FC<ComponentPropertiesModalProps> =
       />
       
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl w-[600px] max-w-full max-h-[90vh] overflow-hidden">
+      <div className="relative bg-panel rounded-lg shadow-xl w-[600px] max-w-full max-h-[90vh] overflow-hidden border border-border-primary">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-          <h2 className="text-xl font-semibold text-gray-900">Symbol Properties</h2>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border-primary">
+          <h2 className="text-xl font-semibold text-text-primary">Component Properties</h2>
           <button
             onClick={handleCancel}
-            className="p-1 hover:bg-gray-100 rounded transition-colors"
+            className="p-1 hover:bg-border-primary rounded transition-colors"
           >
-            <X className="w-5 h-5 text-gray-500" />
+            <X className="w-5 h-5 text-text-tertiary" />
           </button>
         </div>
         
         {/* Content */}
         <div className="px-6 py-4 overflow-y-auto max-h-[calc(90vh-200px)]">
           {/* Tabs */}
-          <div className="flex border-b border-gray-200 mb-4">
-            <button className="px-4 py-2 text-sm font-medium text-blue-600 border-b-2 border-blue-600">
+          <div className="flex border-b border-border-primary mb-4">
+            <button className="px-4 py-2 text-sm font-medium text-primary border-b-2 border-primary">
               General
             </button>
-            <button className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900">
+            <button className="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text-primary">
               Alternate Pin Assignments
             </button>
           </div>
           
           {/* Fields Section */}
           <div className="mb-6">
-            <h3 className="text-sm font-medium text-gray-700 mb-3">Fields</h3>
+            <h3 className="text-sm font-medium text-text-primary mb-3">Fields</h3>
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-200">
-                  <th className="text-left py-2 px-3 text-sm font-medium text-gray-700">Name</th>
-                  <th className="text-left py-2 px-3 text-sm font-medium text-gray-700">Value</th>
-                  <th className="text-center py-2 px-3 text-sm font-medium text-gray-700">Show</th>
+                <tr className="border-b border-border-primary">
+                  <th className="text-left py-2 px-3 text-sm font-medium text-text-primary">Name</th>
+                  <th className="text-left py-2 px-3 text-sm font-medium text-text-primary">Value</th>
+                  <th className="text-center py-2 px-3 text-sm font-medium text-text-primary">Show</th>
                 </tr>
               </thead>
               <tbody>
-                <tr className="border-b border-gray-100">
-                  <td className="py-2 px-3 text-sm text-gray-600">Reference</td>
+                <tr className="border-b border-border-secondary">
+                  <td className="py-2 px-3 text-sm text-text-secondary">Reference</td>
                   <td className="py-2 px-3">
                     <input
                       type="text"
                       value={reference}
                       onChange={(e) => setReference(e.target.value)}
-                      className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-2 py-1 text-sm border border-border-primary bg-background text-text-primary rounded focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </td>
                   <td className="py-2 px-3 text-center">
@@ -287,16 +287,16 @@ export const ComponentPropertiesModal: React.FC<ComponentPropertiesModalProps> =
         </div>
         
         {/* Footer */}
-        <div className="flex items-center justify-end px-6 py-4 border-t border-gray-200 bg-gray-50">
+        <div className="flex items-center justify-end px-6 py-4 border-t border-border-primary bg-background">
           <button
             onClick={handleCancel}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-400 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 mr-3"
+            className="px-4 py-2 text-sm font-medium text-text-secondary bg-background border border-border-primary rounded-md hover:bg-border-primary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary mr-3"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
-            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-md hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
           >
             OK
           </button>
