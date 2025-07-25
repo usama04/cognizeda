@@ -208,7 +208,7 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
         points: points,
         netName: '',
         width: 2,
-        color: '#374151',
+        color: '#E5E5E5',
       };
       
       addObject(wireObject);
@@ -419,7 +419,7 @@ export const WireRenderer: React.FC<WireRendererProps> = ({ wires, onWireSelect 
               <Line
                 name={wire.id}
                 points={flatPoints}
-                stroke={wire.selected ? '#ef4444' : (wire.color || '#374151')}
+                stroke={wire.selected ? '#ef4444' : (wire.color || '#E5E5E5')}
                 strokeWidth={wire.selected ? 3 : (wire.width || 2)}
                 onMouseDown={(e) => {
                   e.cancelBubble = true; // Prevent event bubbling
@@ -434,7 +434,7 @@ export const WireRenderer: React.FC<WireRendererProps> = ({ wires, onWireSelect 
                   x={point.x}
                   y={point.y}
                   radius={2}
-                  fill={wire.selected ? '#ef4444' : '#374151'}
+                  fill={wire.selected ? '#ef4444' : '#E5E5E5'}
                   onMouseDown={(e) => {
                     e.cancelBubble = true; // Prevent event bubbling
                     onWireSelect?.(wire.id, e);

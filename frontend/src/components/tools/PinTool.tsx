@@ -171,7 +171,7 @@ export const PinRenderer: React.FC<{
               {/* Pin line */}
               <Line
                 points={points}
-                stroke="#000000"
+                stroke="#E5E5E5"
                 strokeWidth={2}
               />
               {/* Pin connection circle */}
@@ -179,8 +179,8 @@ export const PinRenderer: React.FC<{
                 x={0}
                 y={0}
                 radius={3}
-                fill="#000000"
-                stroke="#000000"
+                fill="#E5E5E5"
+                stroke="#E5E5E5"
               />
               {/* Pin number */}
               {pin.properties?.numberVisible !== false && (
@@ -189,7 +189,7 @@ export const PinRenderer: React.FC<{
                   y={-10}
                   text={pin.properties?.pinNumber || '1'}
                   fontSize={10}
-                  fill="#000000"
+                  fill="#E5E5E5"
                 />
               )}
               {/* Pin name */}
@@ -199,7 +199,7 @@ export const PinRenderer: React.FC<{
                   y={5}
                   text={pin.properties?.pinName || ''}
                   fontSize={10}
-                  fill="#000000"
+                  fill="#E5E5E5"
                 />
               )}
             </Group>

@@ -101,8 +101,8 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
                           y={shape.start[1]}
                           width={shape.end[0] - shape.start[0]}
                           height={shape.end[1] - shape.start[1]}
-                          fill={shape.fill?.type === 'none' ? 'transparent' : 'white'}
-                          stroke={selected ? "#f59e0b" : "#374151"}
+                          fill={shape.fill?.type === 'none' ? 'transparent' : '#111111'}
+                          stroke={selected ? "#f59e0b" : "#E5E5E5"}
                           strokeWidth={shape.stroke?.width || 1}
                         />
                       );
@@ -113,8 +113,8 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
                           x={shape.center[0]}
                           y={shape.center[1]}
                           radius={shape.radius}
-                          fill={shape.fill?.type === 'none' ? 'transparent' : 'white'}
-                          stroke={selected ? "#f59e0b" : "#374151"}
+                          fill={shape.fill?.type === 'none' ? 'transparent' : '#111111'}
+                          stroke={selected ? "#f59e0b" : "#E5E5E5"}
                           strokeWidth={shape.stroke?.width || 1}
                         />
                       );
@@ -124,7 +124,7 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
                         <Line
                           key={`shape_${shapeIndex}`}
                           points={points}
-                          stroke={selected ? "#f59e0b" : "#374151"}
+                          stroke={selected ? "#f59e0b" : "#E5E5E5"}
                           strokeWidth={shape.stroke?.width || 1}
                         />
                       );
@@ -156,14 +156,14 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
                       <Group key={`pin_${pinIndex}`}>
                         <Line
                           points={[pinX, pinY, endX, endY]}
-                          stroke={selected ? "#f59e0b" : "#374151"}
+                          stroke={selected ? "#f59e0b" : "#E5E5E5"}
                           strokeWidth={1}
                         />
                         <Circle
                           x={pinX}
                           y={pinY}
                           radius={2}
-                          fill={selected ? "#f59e0b" : "#374151"}
+                          fill={selected ? "#f59e0b" : "#E5E5E5"}
                         />
                       </Group>
                     );
@@ -179,7 +179,7 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
                     y={-25}
                     text={reference || `${component.reference_prefix}?`}
                     fontSize={10}
-                    fill={selected ? "#f59e0b" : "#374151"}
+                    fill={selected ? "#f59e0b" : "#E5E5E5"}
                     fontFamily="Arial"
                     fontStyle="bold"
                   />
@@ -221,8 +221,8 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
         y={-7.5}
         width={30}
         height={15}
-        fill="white"
-        stroke={selected ? "#f59e0b" : "#374151"}
+        fill="#111111"
+        stroke={selected ? "#f59e0b" : "#E5E5E5"}
         strokeWidth={selected ? 2 : 1.5}
       />
       
@@ -235,7 +235,7 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
             y={-17.5}
             text={reference || `${component.reference_prefix}?`}
             fontSize={10}
-            fill={selected ? "#f59e0b" : "#374151"}
+            fill={selected ? "#f59e0b" : "#E5E5E5"}
             fontFamily="Arial"
             fontStyle="bold"
           />
@@ -246,7 +246,7 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
             y={17.5}
             text={value || component.name}
             fontSize={8}
-            fill="#6b7280"
+            fill="#999999"
             fontFamily="Arial"
             width={40}
             ellipsis={true}

@@ -53,7 +53,7 @@ export const useTextTool = (options: { isActive: boolean; isSymbolEditor?: boole
         fontSize: isSymbolEditor ? 12 : 14,
         fontFamily: 'Arial',
         fontStyle: 'normal',
-        textColor: '#000000',
+        textColor: '#E5E5E5',
         align: 'left',
         verticalAlign: 'top',
       },
@@ -105,7 +105,7 @@ export const TextRenderer: React.FC<{
             fontSize={text.properties?.fontSize || 14}
             fontFamily={text.properties?.fontFamily || 'Arial'}
             fontStyle={text.properties?.fontStyle || 'normal'}
-            fill={text.properties?.textColor || '#000000'}
+            fill={text.properties?.textColor || '#E5E5E5'}
             align={text.properties?.align || 'left'}
             verticalAlign={text.properties?.verticalAlign || 'top'}
             onClick={(e) => onTextSelect?.(text.id, e)}

@@ -73,7 +73,7 @@ export const useCircleTool = (options: { isActive: boolean }) => {
         visible: true,
         properties: {
           radius: currentRadius,
-          strokeColor: '#000000',
+          strokeColor: '#E5E5E5',
           fillColor: 'transparent',
           strokeWidth: 1,
         },
@@ -129,7 +129,7 @@ export const CircleRenderer: React.FC<{
             y={circle.y}
             radius={circle.properties?.radius || 10}
             rotation={circle.rotation || 0}
-            stroke={circle.properties?.strokeColor || '#000000'}
+            stroke={circle.properties?.strokeColor || '#E5E5E5'}
             strokeWidth={circle.properties?.strokeWidth || 1}
             fill={circle.properties?.fillColor || 'transparent'}
             onClick={(e) => onCircleSelect?.(circle.id, e)}

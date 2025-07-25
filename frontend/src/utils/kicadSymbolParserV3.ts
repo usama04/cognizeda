@@ -227,7 +227,7 @@ function parseRectangle(expr: any[]): SymbolShape | null {
     // Parse styling
     const stroke = getProperty(expr, 'stroke');
     let strokeWidth = 0.254; // Default KiCad width
-    let strokeColor = '#000000';
+    let strokeColor = '#E5E5E5';
     
     if (stroke) {
       const width = getProperty(stroke, 'width');
@@ -242,7 +242,7 @@ function parseRectangle(expr: any[]): SymbolShape | null {
     if (fill) {
       const fillType = getProperty(fill, 'type');
       if (fillType && fillType[1] === 'background') {
-        fillColor = '#FFFFFF';
+        fillColor = '#111111';
       } else if (fillType && fillType[1] === 'outline') {
         fillColor = undefined;
       }
@@ -297,7 +297,7 @@ function parsePolyline(expr: any[]): SymbolShape | null {
     return {
       type: 'polyline',
       data: { points },
-      stroke: '#000000',
+      stroke: '#E5E5E5',
       strokeWidth: strokeWidth * KICAD_TO_PIXEL
     };
   } catch (e) {
@@ -335,14 +335,14 @@ function parseCircle(expr: any[]): SymbolShape | null {
     if (fill) {
       const fillType = getProperty(fill, 'type');
       if (fillType && fillType[1] !== 'none') {
-        fillColor = '#FFFFFF';
+        fillColor = '#111111';
       }
     }
     
     return {
       type: 'circle',
       data: { center: { x: cx, y: cy }, radius: r },
-      stroke: '#000000',
+      stroke: '#E5E5E5',
       fill: fillColor,
       strokeWidth: strokeWidth * KICAD_TO_PIXEL
     };
@@ -388,7 +388,7 @@ function parseArc(expr: any[]): SymbolShape | null {
           y: -parseFloat(end[2]) * KICAD_TO_PIXEL
         }
       },
-      stroke: '#000000',
+      stroke: '#E5E5E5',
       strokeWidth: strokeWidth * KICAD_TO_PIXEL
     };
   } catch (e) {

@@ -137,16 +137,16 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({
           <Toolbar onAddComponent={() => setIsComponentModalOpen(true)} />
           <div ref={canvasContainerRef} className="flex-1 w-full h-full relative overflow-hidden canvas-background">
             {width > 0 && height > 0 && 
-              <Canvas 
+          <Canvas 
                 width={width} 
                 height={height} 
-                project={project}
+            project={project}
                 currentSchematic={schematic}
                 hasActiveSchematic={!!schematic}
                 selectedComponent={useCanvasStore.getState().selectedComponent}
-              />
+          />
             }
-          </div>
+        </div>
         </div>
       </div>
 

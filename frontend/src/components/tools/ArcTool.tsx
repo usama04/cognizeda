@@ -79,7 +79,7 @@ export const useArcTool = (options: { isActive: boolean }) => {
           radius: radius,
           startAngle: startAngle,
           endAngle: angle,
-          strokeColor: '#000000',
+          strokeColor: '#E5E5E5',
           fillColor: 'transparent',
           strokeWidth: 1,
         },
@@ -230,7 +230,7 @@ export const ArcRenderer: React.FC<{
             outerRadius={arc.properties?.radius || 10}
             angle={(arc.properties?.endAngle || 90) - (arc.properties?.startAngle || 0)}
             rotation={arc.properties?.startAngle || 0}
-            stroke={arc.properties?.strokeColor || '#000000'}
+            stroke={arc.properties?.strokeColor || '#E5E5E5'}
             strokeWidth={arc.properties?.strokeWidth || 1}
             fill={arc.properties?.fillColor || 'transparent'}
             onClick={(e) => onArcSelect?.(arc.id, e)}

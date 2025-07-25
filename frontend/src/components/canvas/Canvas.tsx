@@ -610,7 +610,7 @@ export const Canvas: React.FC<CanvasProps> = ({
             y={-offset.y / zoom}
             width={width / zoom}
             height={height / zoom}
-            fill="#f8f9fa"
+            fill="#0A0A0A"
           />
           {/* Only render grid when a schematic or symbol is active */}
           {((hasActiveSchematic && currentSchematic) || (hasActiveSymbol && currentSymbol)) && (
@@ -875,7 +875,7 @@ export const Canvas: React.FC<CanvasProps> = ({
       </Stage>
 
       {/* Canvas info overlay */}
-      <div className="absolute bottom-4 right-4 bg-white rounded-lg shadow-sm px-3 py-2 text-sm text-gray-600">
+      <div className="absolute bottom-4 right-4 bg-panel border border-border-primary rounded-lg shadow-sm px-3 py-2 text-sm text-text-secondary">
         <span>Zoom: {Math.round(zoom * 100)}%</span>
         <span className="ml-4">Mode: {mode}</span>
         <span className="ml-4">Cursor: {Math.round(cursorPosition.x)}, {Math.round(cursorPosition.y)}</span>
@@ -883,18 +883,18 @@ export const Canvas: React.FC<CanvasProps> = ({
           <span className="ml-4">Grid: {gridConfig.visible ? 'On' : 'Off'}</span>
         )}
         {selectedObjects.length > 0 && (
-          <span className="ml-4 text-blue-600">Selected: {selectedObjects.length} • Use arrow keys to move</span>
+          <span className="ml-4 text-primary">Selected: {selectedObjects.length} • Use arrow keys to move</span>
         )}
       </div>
       
       {/* Status message */}
       {!hasActiveSchematic && !hasActiveSymbol && (
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="text-center text-gray-500">
+          <div className="text-center text-text-secondary">
             <div className="text-6xl mb-4 opacity-50">
               {isSymbolEditor ? '⚡' : '📐'}
             </div>
-            <h2 className="text-xl font-medium mb-2">No {isSymbolEditor ? 'Symbol' : 'Schematic'} Active</h2>
+            <h2 className="text-xl font-medium mb-2 text-text-primary">No {isSymbolEditor ? 'Symbol' : 'Schematic'} Active</h2>
             <p className="text-sm max-w-md">
               Create a new {isSymbolEditor ? 'symbol' : 'schematic'} or open an existing one from the {isSymbolEditor ? 'library' : 'project navigation'} panel to start drawing.
               The grid and drawing tools will become available once a {isSymbolEditor ? 'symbol' : 'schematic'} is active.
