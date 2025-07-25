@@ -90,22 +90,22 @@ export const CreateSchematicModal: React.FC<CreateSchematicModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-lg w-full max-w-md">
+      <div className="bg-panel rounded-lg w-full max-w-md border border-border-primary">
         {/* Modal Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200">
+        <div className="flex items-center justify-between p-6 border-b border-border-primary">
           <div className="flex items-center">
-            <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-3">
-              <FileText className="w-5 h-5 text-blue-600" />
+            <div className="w-10 h-10 bg-blue-900/20 rounded-lg flex items-center justify-center mr-3">
+              <FileText className="w-5 h-5 text-blue-400" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">New Schematic</h2>
-              <p className="text-sm text-gray-600">Create a new schematic in {project.name}</p>
+              <h2 className="text-lg font-semibold text-text-primary">New Schematic</h2>
+              <p className="text-sm text-text-secondary">Create a new schematic in {project.name}</p>
             </div>
           </div>
           <button
             onClick={handleClose}
             disabled={loading}
-            className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors disabled:opacity-50"
+            className="p-2 text-text-tertiary hover:text-text-primary hover:bg-border-primary rounded-full transition-colors disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -122,14 +122,14 @@ export const CreateSchematicModal: React.FC<CreateSchematicModalProps> = ({
 
           {/* Schematic Name */}
           <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-text-primary mb-2">
               Schematic Name *
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange('name', e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-3 py-2 border border-border-primary bg-background text-text-primary rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               placeholder="Enter schematic name"
               disabled={loading}
               required
@@ -138,13 +138,13 @@ export const CreateSchematicModal: React.FC<CreateSchematicModalProps> = ({
 
           {/* Description */}
           <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-text-primary mb-2">
               Description
             </label>
             <textarea
               value={formData.description || ''}
               onChange={(e) => handleInputChange('description', e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-3 py-2 border border-border-primary bg-background text-text-primary rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               placeholder="Optional description"
               rows={3}
               disabled={loading}
@@ -153,14 +153,14 @@ export const CreateSchematicModal: React.FC<CreateSchematicModalProps> = ({
 
           {/* Sheet Number */}
           <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-text-primary mb-2">
               Sheet Number
             </label>
             <input
               type="number"
               value={formData.sheet_number}
               onChange={(e) => handleInputChange('sheet_number', parseInt(e.target.value) || 1)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-3 py-2 border border-border-primary bg-background text-text-primary rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               min="1"
               disabled={loading}
             />
@@ -169,13 +169,13 @@ export const CreateSchematicModal: React.FC<CreateSchematicModalProps> = ({
           {/* Page Size and Orientation */}
           <div className="grid grid-cols-2 gap-4 mb-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-text-primary mb-2">
                 Page Size
               </label>
               <select
                 value={formData.page_size}
                 onChange={(e) => handleInputChange('page_size', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-3 py-2 border border-border-primary bg-background text-text-primary rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 disabled={loading}
               >
                 <option value="A4">A4</option>
@@ -190,13 +190,13 @@ export const CreateSchematicModal: React.FC<CreateSchematicModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-text-primary mb-2">
                 Orientation
               </label>
               <select
                 value={formData.orientation}
                 onChange={(e) => handleInputChange('orientation', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-3 py-2 border border-border-primary bg-background text-text-primary rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 disabled={loading}
               >
                 <option value="landscape">Landscape</option>
@@ -211,14 +211,14 @@ export const CreateSchematicModal: React.FC<CreateSchematicModalProps> = ({
               type="button"
               onClick={handleClose}
               disabled={loading}
-              className="flex-1 px-4 py-2 border border-gray-400 text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 transition-colors disabled:opacity-50"
+              className="flex-1 px-4 py-2 border border-border-primary text-text-secondary bg-background rounded-md hover:bg-border-primary transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading || !formData.name.trim()}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 px-4 py-2 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <div className="flex items-center justify-center">
