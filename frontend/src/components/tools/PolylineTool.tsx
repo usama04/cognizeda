@@ -86,7 +86,7 @@ export const usePolylineTool = (options: { isActive: boolean }) => {
         visible: true,
         points: finalPoints,
         properties: {
-          strokeColor: '#000000',
+          strokeColor: '#E5E5E5',
           fillColor: 'transparent',
           strokeWidth: 1,
           closed: false,
@@ -177,7 +177,7 @@ export const PolylineRenderer: React.FC<{
             <Line
               key={polyline.id}
               points={flatPoints}
-              stroke={polyline.properties?.strokeColor || '#000000'}
+              stroke={polyline.properties?.strokeColor || '#E5E5E5'}
               strokeWidth={polyline.properties?.strokeWidth || 1}
               fill={polyline.properties?.fillColor || 'transparent'}
               closed={polyline.properties?.closed || false}

@@ -21,7 +21,7 @@ interface KiCadSymbolRendererProps {
 
 // Render a single shape from parsed symbol data
 const renderShape = (shape: SymbolShape, selected: boolean): React.ReactNode => {
-  const stroke = selected ? '#f59e0b' : shape.stroke || '#374151';
+  const stroke = selected ? '#f59e0b' : shape.stroke || '#E5E5E5';
   
   switch (shape.type) {
     case 'rectangle':

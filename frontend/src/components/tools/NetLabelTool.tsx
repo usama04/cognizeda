@@ -211,8 +211,8 @@ export const NetLabelRenderer: React.FC<NetLabelRendererProps> = ({ labels, onLa
                 y={-height/2 - 2}
                 width={width}
                 height={height}
-                fill="white"
-                stroke={label.selected ? '#ef4444' : '#374151'}
+                fill="#111111"
+                stroke={label.selected ? '#ef4444' : '#E5E5E5'}
                 strokeWidth={label.selected ? 2 : 1}
               />
               {/* Label text */}
@@ -222,7 +222,7 @@ export const NetLabelRenderer: React.FC<NetLabelRendererProps> = ({ labels, onLa
                 text={label.text || ''}
                 fontSize={label.fontSize || 12}
                 fontFamily={label.fontFamily || 'Arial'}
-                fill={label.selected ? '#ef4444' : '#374151'}
+                fill={label.selected ? '#ef4444' : '#FFFFFF'}
               />
               {/* Connection line to wire */}
               <Rect
@@ -230,7 +230,7 @@ export const NetLabelRenderer: React.FC<NetLabelRendererProps> = ({ labels, onLa
                 y={height/2 - 2}
                 width={4}
                 height={4}
-                fill={label.selected ? '#ef4444' : '#374151'}
+                fill={label.selected ? '#ef4444' : '#E5E5E5'}
               />
             </Group>
           );

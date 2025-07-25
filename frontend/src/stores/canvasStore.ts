@@ -72,8 +72,8 @@ const defaultGridConfig: GridConfig = {
   majorSize: 50, // 500 mil = 12.7mm = 50 pixels (major grid lines)
   visible: true,
   snap: true,
-  color: '#e5e7eb', // Back to light gray for grid lines
-  majorColor: '#d1d5db', // Light gray for major lines
+  color: '#333333', // Dark gray for grid lines
+  majorColor: '#444444', // Slightly lighter gray for major lines
   units: GridUnits.METRIC, // Default to metric
 };
 

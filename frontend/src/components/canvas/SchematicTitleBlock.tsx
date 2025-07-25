@@ -76,9 +76,9 @@ export const SchematicTitleBlock: React.FC<SchematicTitleBlockProps> = ({
   
   // Colors matching KiCad style
   const borderColor = '#E10000'; // KiCad red
-  const textColor = '#000000';
-  const labelColor = '#666666';
-  const fillColor = '#FFFFFF';
+  const textColor = '#E5E5E5';
+  const labelColor = '#999999';
+  const fillColor = '#111111';
 
   return (
     <Group x={blockX} y={blockY}>

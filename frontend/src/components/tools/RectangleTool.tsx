@@ -85,7 +85,7 @@ export const useRectangleTool = (options: { isActive: boolean }) => {
         locked: false,
         visible: true,
         properties: {
-          strokeColor: '#000000',
+          strokeColor: '#E5E5E5',
           fillColor: 'transparent',
           strokeWidth: 1,
         },
@@ -147,7 +147,7 @@ export const RectangleRenderer: React.FC<{
             width={rect.width}
             height={rect.height}
             rotation={rect.rotation || 0}
-            stroke={rect.properties?.strokeColor || '#000000'}
+            stroke={rect.properties?.strokeColor || '#E5E5E5'}
             strokeWidth={rect.properties?.strokeWidth || 1}
             fill={rect.properties?.fillColor || 'transparent'}
             onClick={(e) => onRectangleSelect?.(rect.id, e)}
