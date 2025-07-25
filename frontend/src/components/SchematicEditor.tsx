@@ -1,290 +1,162 @@
-import React, { useEffect, useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { componentApi, schematicApi } from '../api/services';
+import type { ComponentResponse, ProjectResponse, SchematicResponse } from '../types/api';
 import { Canvas } from './canvas/Canvas';
 import { Toolbar } from './toolbar/Toolbar';
-import { ProjectNavigationPanel } from './panels/ProjectNavigationPanel';
 import { PropertiesPanel } from './panels/PropertiesPanel';
+import { AIAssistantPanel } from './panels/AIAssistantPanel';
 import { ComponentLibraryModal } from './modals/ComponentLibraryModal';
-import { CreateSchematicModal } from './modals/CreateSchematicModal';
-import { ComponentPropertiesModal } from './modals/ComponentPropertiesModal';
-import type { ComponentResponse, ProjectResponse, SchematicResponse } from '../types/api';
 import { useCanvasStore } from '../stores/canvasStore';
-import { CanvasMode, type CanvasObject } from '../types/canvas';
-import { ArrowLeft, Save, Download, Zap } from 'lucide-react';
-import { useAutosave } from '../hooks/useAutosave';
-import { schematicApi } from '../api/services';
+import { ArrowLeft, Zap, Save } from 'lucide-react';
+import { CanvasMode } from '../types/canvas';
 
-interface SchematicEditorProps {
-  project?: ProjectResponse;
-  onBackToDashboard?: () => void;
-  onSwitchToSymbolEditor?: () => void;
+export interface SchematicEditorProps {
+  project: ProjectResponse;
+  schematic: SchematicResponse;
+  onBackToProject: () => void;
+  onSymbolOpen: (symbol: ComponentResponse) => void;
 }
 
-export const SchematicEditor: React.FC<SchematicEditorProps> = ({ project, onBackToDashboard, onSwitchToSymbolEditor }) => {
-  const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
-  const [selectedComponent, setSelectedComponent] = useState<ComponentResponse | null>(null);
-  const [currentSchematic, setCurrentSchematic] = useState<SchematicResponse | null>(null);
-  const [showComponentLibrary, setShowComponentLibrary] = useState(false);
-  const [showCreateSchematic, setShowCreateSchematic] = useState(false);
-  const [refreshProjectNav, setRefreshProjectNav] = useState(0);
-  const [editingComponent, setEditingComponent] = useState<CanvasObject | null>(null);
-  const [showComponentProperties, setShowComponentProperties] = useState(false);
+export const SchematicEditor: React.FC<SchematicEditorProps> = ({ 
+  project,
+  schematic,
+  onBackToProject,
+  onSymbolOpen
+}) => {
+  const { 
+    selectedObjects, 
+    objects,
+    setObjects,
+    deleteObject,
+    updateObject, 
+    duplicateObject,
+    selectedComponentDetails,
+    setSelectedComponent,
+    setSelectedComponentDetails,
+  } = useCanvasStore();
   
-  // Get selected objects from canvas store
-  const { selectedObjects, objects, mode, setMode } = useCanvasStore();
-  
-  // Get the first selected object for properties panel
-  const selectedObject = selectedObjects.length > 0 
-    ? objects.find(obj => obj.id === selectedObjects[0]) || null
-    : null;
+  const [isComponentModalOpen, setIsComponentModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [width, setWidth] = useState(0);
+  const [height, setHeight] = useState(0);
 
-  // Setup autosave functionality
-  const { saveNow, isSaving } = useAutosave({
-    currentSchematic,
-    project,
-    enabled: true,
-    delayMs: 5000 // 5 second delay
-  });
-
-  const handleDownload = async () => {
-    if (!currentSchematic) return;
-    
-    try {
-      const downloadUrl = await schematicApi.download(currentSchematic.id);
-      window.open(downloadUrl, '_blank');
-    } catch (error) {
-      console.error('Failed to download schematic:', error);
+  const canvasContainerRef = useCallback((node: HTMLDivElement) => {
+    if (node !== null) {
+      setWidth(node.getBoundingClientRect().width);
+      setHeight(node.getBoundingClientRect().height);
     }
-  };
-
-  useEffect(() => {
-    const updateDimensions = () => {
-      const container = document.getElementById('canvas-container');
-      if (container) {
-        setDimensions({
-          width: container.clientWidth,
-          height: container.clientHeight,
-        });
-      }
-    };
-
-    updateDimensions();
-    window.addEventListener('resize', updateDimensions);
-    return () => window.removeEventListener('resize', updateDimensions);
   }, []);
 
-  // Reset drawing mode when no schematic is active
   useEffect(() => {
-    const drawingModes = [CanvasMode.WIRE, CanvasMode.COMPONENT, CanvasMode.TEXT, CanvasMode.MEASURE, CanvasMode.NET_LABEL];
-    if (!currentSchematic && drawingModes.includes(mode)) {
-      setMode(CanvasMode.SELECT);
+    const loadSchematicData = async () => {
+      try {
+        const data = await schematicApi.getById(schematic.id);
+        if (data.cached_data?.objects) {
+          setObjects(data.cached_data.objects);
+        } else {
+          setObjects([]);
+      }
+      } catch (error) {
+        console.error('Failed to load schematic data:', error);
+        setObjects([]);
+      }
+    };
+    loadSchematicData();
+  }, [schematic.id, setObjects]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await schematicApi.updateFromCanvas(schematic.id, { objects });
+    } catch (error) {
+      console.error('Failed to save schematic:', error);
+    } finally {
+      setIsSaving(false);
     }
-  }, [currentSchematic, mode, setMode]);
+  };
 
   const handleComponentSelect = (component: ComponentResponse) => {
     setSelectedComponent(component);
-    setShowComponentLibrary(false); // Close modal after selection
-    console.log('Selected component:', component);
-    // TODO: Implement component placement on canvas
+    useCanvasStore.getState().setMode(CanvasMode.COMPONENT);
+    setIsComponentModalOpen(false);
   };
 
-  const handlePropertyChange = (property: string, value: any) => {
-    console.log('Property change:', property, value);
-    // TODO: Implement property updates
+  const handleDeleteObject = (objectId: string) => {
+    deleteObject(objectId);
   };
 
-  const handleCreateNewSchematic = () => {
-    if (project) {
-      setShowCreateSchematic(true);
+  const handleDuplicateObject = (objectId: string) => {
+    duplicateObject(objectId);
+  };
+
+  useEffect(() => {
+    if (selectedObjects.length === 1) {
+      const selectedId = selectedObjects[0];
+      const obj = objects.find(o => o.id === selectedId);
+      if (obj?.type === 'component' && obj.componentId) {
+        componentApi.getById(obj.componentId).then(details => {
+          setSelectedComponentDetails(details);
+        });
+      } else {
+        setSelectedComponentDetails(null);
+      }
     } else {
-      console.log('No project available for schematic creation');
+      setSelectedComponentDetails(null);
     }
-  };
+  }, [selectedObjects, objects, setSelectedComponentDetails]);
 
-  const handleSchematicCreated = (schematic: SchematicResponse) => {
-    console.log('Schematic created:', schematic);
-    setCurrentSchematic(schematic);
-    setRefreshProjectNav(prev => prev + 1); // Trigger refresh
-    // TODO: Load schematic data into canvas
-  };
-
-  const handleOpenSchematic = (schematic: SchematicResponse) => {
-    setCurrentSchematic(schematic);
-    console.log('Opening schematic:', schematic);
-    // TODO: Load schematic data into canvas
-  };
-
-  const handleComponentDoubleClick = (componentId: string) => {
-    const component = objects.find(obj => obj.id === componentId);
-    if (component && component.type === 'component') {
-      setEditingComponent(component);
-      setShowComponentProperties(true);
-    }
-  };
+  const selectedObject = objects.find(o => o.id === selectedObjects[0]);
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50">
-      {/* Header with project info and back button - only show if project exists */}
-      {project && onBackToDashboard && (
-        <div className="bg-white border-b border-gray-200 px-4 py-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <button
-                onClick={onBackToDashboard}
-                className="flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Back to Projects
+    <div className="flex-1 flex flex-col h-full bg-background">
+       <div className="flex-shrink-0 h-12 bg-panel border-b border-border-primary flex items-center justify-between px-4">
+            <div className="flex items-center gap-4">
+                <button onClick={onBackToProject} className="flex items-center gap-2 text-text-secondary hover:text-text-primary transition-colors">
+                    <ArrowLeft className="w-4 h-4" />
+                    Back to Project
               </button>
-              <div className="h-6 border-l border-gray-300"></div>
-              <div>
-                <h1 className="text-lg font-semibold text-gray-900">{project.name}</h1>
-                {project.description && (
-                  <p className="text-sm text-gray-600">{project.description}</p>
-                )}
-              </div>
+                <span className="font-semibold">{schematic.name}</span>
             </div>
-            <div className="flex items-center space-x-4 text-sm text-gray-500">
-              <span>Version {project.version}</span>
-              <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
-                {project.status}
-              </span>
-              {onSwitchToSymbolEditor && (
+            <div className="flex items-center gap-2">
                 <button
-                  onClick={onSwitchToSymbolEditor}
-                  className="flex items-center px-3 py-1 text-sm bg-yellow-100 text-yellow-700 hover:bg-yellow-200 rounded transition-colors"
-                  title="Open Symbol Editor"
+                  onClick={() => selectedComponentDetails && onSymbolOpen(selectedComponentDetails)} 
+                  disabled={!selectedComponentDetails}
+                  className="px-2 py-1 text-sm flex items-center gap-1.5 bg-yellow-800/50 text-yellow-300 rounded-md hover:bg-yellow-800/80 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Zap className="w-3 h-3 mr-1" />
-                  Symbol Editor
+                    <Zap className="w-3 h-3" /> Symbol Editor
                 </button>
-              )}
-              {currentSchematic && (
-                <>
-                  <button
-                    onClick={saveNow}
-                    disabled={isSaving}
-                    className="flex items-center px-3 py-1 text-sm bg-blue-100 text-blue-700 hover:bg-blue-200 rounded transition-colors disabled:opacity-50"
-                    title="Save schematic now"
-                  >
-                    <Save className="w-3 h-3 mr-1" />
-                    {isSaving ? 'Saving...' : 'Save'}
+                <button onClick={handleSave} disabled={isSaving} className="px-3 py-1 text-sm font-semibold text-white bg-primary rounded-md hover:bg-primary/90 disabled:opacity-50">
+                    <Save className="w-3 h-3" />
+                    <span>{isSaving ? 'Saving...' : 'Save'}</span>
                   </button>
-                  <button
-                    onClick={handleDownload}
-                    className="flex items-center px-3 py-1 text-sm bg-green-100 text-green-700 hover:bg-green-200 rounded transition-colors"
-                    title="Download KiCad schematic file"
-                  >
-                    <Download className="w-3 h-3 mr-1" />
-                    Download
-                  </button>
-                </>
-              )}
-            </div>
           </div>
         </div>
-      )}
 
-      {/* Toolbar */}
-      <Toolbar 
-        onOpenComponentLibrary={() => setShowComponentLibrary(true)} 
-        hasActiveSchematic={currentSchematic !== null}
-      />
-      
-      {/* Main editor area */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left sidebar - Project Navigation */}
-        <div className="w-80 bg-white border-r border-gray-200 flex flex-col">
-          {project ? (
-            <ProjectNavigationPanel 
-              project={project}
-              onCreateNewSchematic={handleCreateNewSchematic}
-              onOpenSchematic={handleOpenSchematic}
-              activeFile={currentSchematic ? { type: 'schematic', id: currentSchematic.id } : undefined}
-              refreshTrigger={refreshProjectNav}
-            />
-          ) : (
-            <div className="p-4 text-center text-gray-500">
-              <p>No project loaded</p>
-            </div>
-          )}
-        </div>
-
-        {/* Canvas area */}
-        <div 
-          id="canvas-container" 
-          className="flex-1 relative focus:outline-none" 
-          tabIndex={0}
-          style={{ outline: 'none' }}
-        >
-          <Canvas 
-            width={dimensions.width} 
-            height={dimensions.height}
-            selectedComponent={selectedComponent}
-            hasActiveSchematic={currentSchematic !== null}
-            currentSchematic={currentSchematic}
-            project={project}
-            onComponentDoubleClick={handleComponentDoubleClick}
-          />
-        </div>
-
-        {/* Right sidebar - Properties */}
-        <div className="w-80 bg-white border-l border-gray-200 flex flex-col">
-          <PropertiesPanel 
-            selectedObject={selectedObject}
-            selectedComponent={selectedComponent}
-            onPropertyChange={handlePropertyChange}
-          />
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <Toolbar onAddComponent={() => setIsComponentModalOpen(true)} />
+          <div ref={canvasContainerRef} className="flex-1 w-full h-full relative overflow-hidden canvas-background">
+            {width > 0 && height > 0 && 
+              <Canvas 
+                width={width} 
+                height={height} 
+                project={project}
+                currentSchematic={schematic}
+                hasActiveSchematic={!!schematic}
+                selectedComponent={useCanvasStore.getState().selectedComponent}
+              />
+            }
+          </div>
         </div>
       </div>
 
-      {/* Component Library Modal */}
+      {isComponentModalOpen && (
       <ComponentLibraryModal
-        isOpen={showComponentLibrary}
-        onClose={() => setShowComponentLibrary(false)}
+          isOpen={isComponentModalOpen}
+          onClose={() => setIsComponentModalOpen(false)}
         onComponentSelect={handleComponentSelect}
       />
-
-      {/* Create Schematic Modal */}
-      {project && (
-        <CreateSchematicModal
-          isOpen={showCreateSchematic}
-          onClose={() => setShowCreateSchematic(false)}
-          project={project}
-          onSchematicCreated={handleSchematicCreated}
-        />
       )}
-
-      {/* Component Properties Modal */}
-      <ComponentPropertiesModal
-        isOpen={showComponentProperties}
-        onClose={() => {
-          setShowComponentProperties(false);
-          setEditingComponent(null);
-        }}
-        component={editingComponent}
-      />
-
-      {/* Status bar */}
-      <div className="h-8 bg-gray-100 border-t border-gray-200 px-4 flex items-center text-sm text-gray-600">
-        <span>{currentSchematic ? `Editing: ${currentSchematic.name}` : 'No schematic active - Create or open a schematic to start drawing'}</span>
-        <div className="ml-auto flex items-center space-x-4">
-          {currentSchematic && (
-            <>
-              <span>Grid: {useCanvasStore.getState().gridConfig.size}px</span>
-              <span>Selected: {selectedObjects.length} object{selectedObjects.length !== 1 ? 's' : ''}</span>
-              {isSaving && (
-                <span className="flex items-center text-blue-600">
-                  <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse mr-2"></div>
-                  Autosaving...
-                </span>
-              )}
-              {!isSaving && (
-                <span className="text-green-600">Saved</span>
-              )}
-            </>
-          )}
-        </div>
-      </div>
     </div>
   );
 }; 

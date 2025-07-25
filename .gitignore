@@ -176,3 +176,5 @@ temp.*
 backendprime_credentials.csv
 
 google-auth.json
+
+node_modules/
