@@ -66,14 +66,16 @@ export interface CanvasState {
 // Canvas object base type
 export interface CanvasObject {
   id: string;
-  type: string;
-  layerId: string;
+  type: 'component' | 'wire' | 'text' | 'rectangle' | 'circle' | 'net_label' | 'pin' | 'polyline';
   x: number;
   y: number;
+  width: number;
+  height: number;
   rotation?: number;
-  selected: boolean;
-  locked: boolean;
-  visible: boolean;
+  componentId?: string; // Corrected from component_id
+  
+  // Component specific
+  name?: string;
   properties?: any;
   // Additional properties for different object types
   text?: string;
@@ -88,7 +90,6 @@ export interface CanvasObject {
   color?: string;
   net?: string;
   // Component-specific properties
-  componentId?: string;
   componentData?: any; // Store the full component data for rendering
   footprint?: string;
   datasheet?: string;
@@ -133,7 +134,7 @@ export interface CanvasEventHandlers {
 export interface ToolConfig {
   id: string;
   name: string;
-  icon: string;
+  icon: React.ReactNode;
   mode: CanvasMode;
   cursor: string;
   hotkey?: string;

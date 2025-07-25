@@ -8,10 +8,15 @@ import type {
   LayerConfig,
   CanvasObject
 } from '../types/canvas';
+import type { ComponentResponse } from '../types/api';
 
 interface CanvasStore extends CanvasState {
   // Canvas objects - changed from Map to array for easier use
   objects: CanvasObject[];
+  
+  // Component to be placed
+  selectedComponent: ComponentResponse | null;
+  selectedComponentDetails: ComponentResponse | null;
   
   // History for undo/redo
   history: CanvasObject[][];
@@ -23,6 +28,8 @@ interface CanvasStore extends CanvasState {
   setOffset: (offset: Point) => void;
   updateGridConfig: (config: Partial<GridConfig>) => void;
   toggleGridUnits: () => void;
+  setSelectedComponent: (component: ComponentResponse | null) => void;
+  setSelectedComponentDetails: (component: ComponentResponse | null) => void;
   
   // Layer management
   addLayer: (layer: LayerConfig) => void;
@@ -34,6 +41,7 @@ interface CanvasStore extends CanvasState {
   addObject: (object: CanvasObject) => void;
   updateObject: (objectId: string, updates: Partial<CanvasObject>) => void;
   deleteObject: (objectId: string) => void;
+  duplicateObject: (objectId: string) => void;
   deleteSelectedObjects: () => void;
   setObjects: (objects: CanvasObject[]) => void;
   clearObjects: () => void;
@@ -96,6 +104,8 @@ export const useCanvasStore = create<CanvasStore>()(
       objects: [], // Changed from Map to array
       history: [[]],
       historyIndex: 0,
+      selectedComponent: null,
+      selectedComponentDetails: null,
 
       // Mode and view actions
       setMode: (mode) => set({ mode }),
@@ -117,6 +127,9 @@ export const useCanvasStore = create<CanvasStore>()(
             majorSize: state.gridConfig.units === GridUnits.METRIC ? 127 : 50, // 5 inches or 50mm
           }
         })),
+
+      setSelectedComponent: (component) => set({ selectedComponent: component }),
+      setSelectedComponentDetails: (component) => set({ selectedComponentDetails: component }),
 
       // Layer management
       addLayer: (layer) => 
@@ -145,49 +158,53 @@ export const useCanvasStore = create<CanvasStore>()(
       setActiveLayer: (layerId) => set({ activeLayerId: layerId }),
 
       // Object management
-      addObject: (object) => {
-        const newObjects = [...get().objects, object];
-        set({ objects: newObjects });
+      addObject: (object) =>
+        set((state) => {
+          const newObjects = [...state.objects, object];
         // Add to history
-        const { history, historyIndex } = get();
-        const newHistory = history.slice(0, historyIndex + 1);
-        newHistory.push(newObjects);
-        set({ history: newHistory, historyIndex: newHistory.length - 1 });
-      },
+          const newHistory = [...state.history.slice(0, state.historyIndex + 1), newObjects];
+          return { objects: newObjects, history: newHistory, historyIndex: newHistory.length - 1 };
+        }),
         
-      updateObject: (objectId, updates) => {
-        const newObjects = get().objects.map(obj => 
+      updateObject: (objectId, updates) =>
+        set((state) => {
+          const newObjects = state.objects.map((obj) =>
           obj.id === objectId ? { ...obj, ...updates } : obj
         );
-        set({ objects: newObjects });
-        // Add to history
-        const { history, historyIndex } = get();
-        const newHistory = history.slice(0, historyIndex + 1);
-        newHistory.push(newObjects);
-        set({ history: newHistory, historyIndex: newHistory.length - 1 });
-      },
+          const newHistory = [...state.history.slice(0, state.historyIndex + 1), newObjects];
+          return { objects: newObjects, history: newHistory, historyIndex: newHistory.length - 1 };
+        }),
         
-      deleteObject: (objectId) => {
-        const newObjects = get().objects.filter(obj => obj.id !== objectId);
-        const newSelectedObjects = get().selectedObjects.filter(id => id !== objectId);
-        set({ objects: newObjects, selectedObjects: newSelectedObjects });
-        // Add to history
-        const { history, historyIndex } = get();
-        const newHistory = history.slice(0, historyIndex + 1);
-        newHistory.push(newObjects);
-        set({ history: newHistory, historyIndex: newHistory.length - 1 });
-      },
+      deleteObject: (objectId) =>
+        set((state) => {
+          const newObjects = state.objects.filter((obj) => obj.id !== objectId);
+          const newHistory = [...state.history.slice(0, state.historyIndex + 1), newObjects];
+          return { objects: newObjects, history: newHistory, historyIndex: newHistory.length - 1, selectedObjects: state.selectedObjects.filter(id => id !== objectId) };
+        }),
         
-      deleteSelectedObjects: () => {
-        const { objects, selectedObjects } = get();
-        const newObjects = objects.filter(obj => !selectedObjects.includes(obj.id));
-        set({ objects: newObjects, selectedObjects: [] });
-        // Add to history
-        const { history, historyIndex } = get();
-        const newHistory = history.slice(0, historyIndex + 1);
-        newHistory.push(newObjects);
-        set({ history: newHistory, historyIndex: newHistory.length - 1 });
-      },
+      duplicateObject: (objectId) =>
+        set((state) => {
+          const original = state.getObject(objectId);
+          if (!original) return {};
+          
+          const newObject = {
+            ...original,
+            id: crypto.randomUUID(),
+            x: original.x + 20,
+            y: original.y + 20,
+          };
+          
+          const newObjects = [...state.objects, newObject];
+          const newHistory = [...state.history.slice(0, state.historyIndex + 1), newObjects];
+          return { objects: newObjects, history: newHistory, historyIndex: newHistory.length - 1 };
+        }),
+        
+      deleteSelectedObjects: () =>
+        set((state) => {
+          const newObjects = state.objects.filter((obj) => !state.selectedObjects.includes(obj.id));
+          const newHistory = [...state.history.slice(0, state.historyIndex + 1), newObjects];
+          return { objects: newObjects, history: newHistory, historyIndex: newHistory.length - 1, selectedObjects: [] };
+        }),
 
       setObjects: (objects) => {
         set({ objects, selectedObjects: [] });
