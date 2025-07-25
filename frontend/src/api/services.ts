@@ -62,6 +62,14 @@ export const componentApi = {
   delete: async (id: string): Promise<void> => {
     await apiClient.delete(`/components/${id}`);
   },
+
+  // Download component symbol file
+  download: async (id: string): Promise<string> => {
+    const response = await apiClient.get(`/components/${id}/download`, {
+      responseType: 'blob'
+    });
+    return URL.createObjectURL(response.data);
+  },
 };
 
 // Footprint API

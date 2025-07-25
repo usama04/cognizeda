@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, FileText, Cpu, ChevronDown, ChevronRight, Trash2, Zap, Loader2, Folder, CircuitBoard, FilePlus } from 'lucide-react';
+import { Plus, FileText, Cpu, ChevronDown, ChevronRight, Trash2, Zap, Loader2, Folder, CircuitBoard, FilePlus, Download } from 'lucide-react';
 import type { ProjectResponse, SchematicResponse, PCBResponse, ComponentResponse } from '../../types/api';
 import { schematicApi, pcbApi, componentApi } from '../../api/services';
+import { CreateSchematicModal } from '../modals/CreateSchematicModal';
+import { CreateSymbolModal } from '../modals/CreateSymbolModal';
 
 export interface ProjectNavigationPanelProps {
   project: ProjectResponse;
@@ -25,6 +27,9 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
   const [symbols, setSymbols] = useState<ComponentResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [isCreateSchematicModalOpen, setIsCreateSchematicModalOpen] = useState(false);
+  const [isCreateSymbolModalOpen, setIsCreateSymbolModalOpen] = useState(false);
   const [expandedSections, setExpandedSections] = useState({
     schematics: true,
     pcbs: true,
@@ -76,6 +81,50 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
       setDeletingId(null);
     }
   };
+
+  const handleDownload = async (id: string, name: string, type: 'schematic' | 'symbol') => {
+    setDownloadingId(id);
+    try {
+      let downloadUrl: string;
+      let fileName: string;
+      
+      if (type === 'schematic') {
+        downloadUrl = await schematicApi.download(id);
+        fileName = `${name}.kicad_sch`;
+      } else {
+        downloadUrl = await componentApi.download(id);
+        fileName = `${name}.kicad_sym`;
+      }
+      
+      // Create a temporary link to trigger the download
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      // Clean up the blob URL if it was created for component download
+      if (type === 'symbol') {
+        URL.revokeObjectURL(downloadUrl);
+      }
+    } catch (error) {
+      console.error(`Error downloading ${type}:`, error);
+      alert(`Failed to download ${type}.`);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const handleSchematicCreated = (schematic: SchematicResponse) => {
+    setSchematics(prev => [...prev, schematic]);
+    onSchematicOpen(schematic);
+  };
+
+  const handleSymbolCreated = (symbol: ComponentResponse) => {
+    setSymbols(prev => [...prev, symbol]);
+    onSymbolOpen(symbol);
+  };
   
   const Section = ({ title, icon: Icon, count, children, sectionKey }: {
     title: string;
@@ -114,14 +163,27 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
         <Icon className="w-4 h-4 mr-2 flex-shrink-0" />
         <span className="truncate text-sm">{item.name}</span>
       </div>
-      <button
-        onClick={(e) => { e.stopPropagation(); handleDelete(item.id, type); }}
-        disabled={deletingId === item.id}
-        className="p-1 opacity-0 group-hover:opacity-100 text-text-tertiary hover:text-red-500 rounded-md transition-opacity"
-        title={`Delete ${type}`}
-      >
-        {deletingId === item.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-      </button>
+      <div className="flex items-center gap-1">
+        {/* Show download button for schematics and symbols */}
+        {(type === 'schematic' || type === 'symbol') && (
+          <button
+            onClick={(e) => { e.stopPropagation(); handleDownload(item.id, item.name, type); }}
+            disabled={downloadingId === item.id}
+            className="p-1 opacity-0 group-hover:opacity-100 text-text-tertiary hover:text-blue-400 rounded-md transition-opacity"
+            title={`Download ${type}`}
+          >
+            {downloadingId === item.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+          </button>
+        )}
+        <button
+          onClick={(e) => { e.stopPropagation(); handleDelete(item.id, type); }}
+          disabled={deletingId === item.id}
+          className="p-1 opacity-0 group-hover:opacity-100 text-text-tertiary hover:text-red-500 rounded-md transition-opacity"
+          title={`Delete ${type}`}
+        >
+          {deletingId === item.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+        </button>
+      </div>
     </div>
   );
 
@@ -147,7 +209,10 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
               ) : (
                 <p className="text-xs text-text-tertiary pl-2 py-1">No schematics</p>
               )}
-               <button className="flex items-center w-full mt-1 px-2 py-1 text-sm text-blue-400 hover:bg-blue-900/50 rounded">
+               <button 
+                 onClick={() => setIsCreateSchematicModalOpen(true)}
+                 className="flex items-center w-full mt-1 px-2 py-1 text-sm text-blue-400 hover:bg-blue-900/50 rounded"
+               >
                  <FilePlus className="w-4 h-4 mr-2"/>
                  New Schematic
               </button>
@@ -171,7 +236,10 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
               ) : (
                 <p className="text-xs text-text-tertiary pl-2 py-1">No custom symbols</p>
               )}
-               <button className="flex items-center w-full mt-1 px-2 py-1 text-sm text-yellow-400 hover:bg-yellow-900/50 rounded">
+               <button 
+                 onClick={() => setIsCreateSymbolModalOpen(true)}
+                 className="flex items-center w-full mt-1 px-2 py-1 text-sm text-yellow-400 hover:bg-yellow-900/50 rounded"
+               >
                  <FilePlus className="w-4 h-4 mr-2"/>
             New Symbol
           </button>
@@ -179,6 +247,21 @@ export const ProjectNavigationPanel: React.FC<ProjectNavigationPanelProps> = ({
           </>
         )}
       </div>
+
+      {/* Modals */}
+      <CreateSchematicModal
+        isOpen={isCreateSchematicModalOpen}
+        onClose={() => setIsCreateSchematicModalOpen(false)}
+        project={project}
+        onSchematicCreated={handleSchematicCreated}
+      />
+
+      <CreateSymbolModal
+        isOpen={isCreateSymbolModalOpen}
+        onClose={() => setIsCreateSymbolModalOpen(false)}
+        project={project}
+        onSymbolCreated={handleSymbolCreated}
+      />
     </div>
   );
 };

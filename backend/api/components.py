@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
 from pydantic import BaseModel
@@ -285,4 +286,36 @@ async def get_search_filters(
 ):
     """Get available filter options for search"""
     filters = await ComponentOps.get_search_filters(db)
-    return filters 
+    return filters
+
+
+@router.get("/{component_id}/download")
+async def download_component(
+    component_id: str,
+    db: AsyncSession = Depends(get_db)
+):
+    """Download a component's KiCad symbol file"""
+    component = await ComponentOps.get_by_id(db, component_id)
+    if not component:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Component {component_id} not found"
+        )
+    
+    # Create the KiCad symbol file content
+    kicad_content = component.symbol_data
+    
+    # Generate proper filename using the component name (sanitized)
+    safe_name = "".join(c for c in component.name if c.isalnum() or c in (' ', '-', '_')).rstrip()
+    safe_name = safe_name.replace(' ', '_')
+    filename = f"{safe_name}.kicad_sym"
+    
+    # Return the file as a download
+    return Response(
+        content=kicad_content,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f"attachment; filename={filename}",
+            "Content-Type": "application/octet-stream"
+        }
+    ) 
