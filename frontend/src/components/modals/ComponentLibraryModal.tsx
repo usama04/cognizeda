@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Package, Cpu, Zap, X, Loader2, Book, ChevronsRight } from 'lucide-react';
 import type { ComponentResponse, ComponentSearchParams } from '../../types/api';
 import { componentApi } from '../../api/services';
+import { ComponentThumbnail } from '../tools/ComponentThumbnail';
 
 interface ComponentLibraryModalProps {
   isOpen: boolean;
@@ -206,7 +207,11 @@ export const ComponentLibraryModal: React.FC<ComponentLibraryModalProps> = ({
                       className="bg-background border border-border-secondary rounded-lg p-4 cursor-pointer transition-all hover:border-primary hover:scale-105 group"
                       >
                       <div className="flex-shrink-0 w-full h-24 bg-panel rounded-md flex items-center justify-center mb-4">
-                          {getTypeIcon(component.component_type)}
+                          <ComponentThumbnail 
+                            component={component} 
+                            width={88} 
+                            height={88}
+                          />
                         </div>
                       <div className="min-w-0">
                         <p className="font-semibold text-text-primary truncate" title={component.name}>
