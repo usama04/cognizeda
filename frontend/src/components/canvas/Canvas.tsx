@@ -397,7 +397,24 @@ export const Canvas: React.FC<CanvasProps> = ({
           e.preventDefault();
           useCanvasStore.getState().deleteSelectedObjects();
         }
-      } 
+      }
+      // Handle Rotation with Space key
+      else if (e.key === ' ' || e.code === 'Space') {
+        if (selectedObjects.length > 0) {
+          e.preventDefault();
+          const { updateObject } = useCanvasStore.getState();
+          
+          // Rotate each selected object by 90 degrees
+          selectedObjects.forEach(objectId => {
+            const object = objects.find(obj => obj.id === objectId);
+            if (object) {
+              const currentRotation = object.rotation || 0;
+              const newRotation = (currentRotation + 90) % 360;
+              updateObject(objectId, { rotation: newRotation });
+            }
+          });
+        }
+      }
       // Handle Select All
       else if (e.ctrlKey && e.key === 'a') {
         e.preventDefault();
@@ -589,7 +606,7 @@ export const Canvas: React.FC<CanvasProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedObjects]);
+  }, [selectedObjects, objects]);
 
   return (
     <div 
