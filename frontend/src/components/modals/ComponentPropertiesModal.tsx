@@ -121,28 +121,28 @@ export const ComponentPropertiesModal: React.FC<ComponentPropertiesModalProps> =
                     <input type="checkbox" defaultChecked className="form-checkbox" />
                   </td>
                 </tr>
-                <tr className="border-b border-gray-100">
-                  <td className="py-2 px-3 text-sm text-gray-600">Value</td>
+                <tr className="border-b border-border-secondary">
+                  <td className="py-2 px-3 text-sm text-text-secondary">Value</td>
                   <td className="py-2 px-3">
                     <input
                       type="text"
                       value={value}
                       onChange={(e) => setValue(e.target.value)}
-                      className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-2 py-1 text-sm border border-border-primary bg-background text-text-primary rounded focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </td>
                   <td className="py-2 px-3 text-center">
                     <input type="checkbox" defaultChecked className="form-checkbox" />
                   </td>
                 </tr>
-                <tr className="border-b border-gray-100">
-                  <td className="py-2 px-3 text-sm text-gray-600">Footprint</td>
+                <tr className="border-b border-border-secondary">
+                  <td className="py-2 px-3 text-sm text-text-secondary">Footprint</td>
                   <td className="py-2 px-3">
                     <input
                       type="text"
                       value={footprint}
                       onChange={(e) => setFootprint(e.target.value)}
-                      className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-2 py-1 text-sm border border-border-primary bg-background text-text-primary rounded focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="Browse footprints..."
                     />
                   </td>
@@ -150,14 +150,14 @@ export const ComponentPropertiesModal: React.FC<ComponentPropertiesModalProps> =
                     <input type="checkbox" defaultChecked className="form-checkbox" />
                   </td>
                 </tr>
-                <tr className="border-b border-gray-100">
-                  <td className="py-2 px-3 text-sm text-gray-600">Datasheet</td>
+                <tr className="border-b border-border-secondary">
+                  <td className="py-2 px-3 text-sm text-text-secondary">Datasheet</td>
                   <td className="py-2 px-3">
                     <input
                       type="text"
                       value={datasheet}
                       onChange={(e) => setDatasheet(e.target.value)}
-                      className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-2 py-1 text-sm border border-border-primary bg-background text-text-primary rounded focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="URL or file path..."
                     />
                   </td>
@@ -172,33 +172,33 @@ export const ComponentPropertiesModal: React.FC<ComponentPropertiesModalProps> =
           {/* General Section */}
           <div className="grid grid-cols-2 gap-6">
             <div>
-              <h3 className="text-sm font-medium text-gray-700 mb-3">General</h3>
+              <h3 className="text-sm font-medium text-text-primary mb-3">General</h3>
               
               <div className="space-y-3">
                 <div>
-                  <label className="block text-sm text-gray-600 mb-1">Unit:</label>
-                  <select className="w-full px-3 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <label className="block text-sm text-text-secondary mb-1">Unit:</label>
+                  <select className="w-full px-3 py-1 text-sm border border-border-primary bg-background text-text-primary rounded focus:outline-none focus:ring-2 focus:ring-primary">
                     <option>Unit 1</option>
                   </select>
                 </div>
                 
                 <div>
-                  <label className="block text-sm text-gray-600 mb-1">Angle:</label>
+                  <label className="block text-sm text-text-secondary mb-1">Angle:</label>
                   <input
                     type="number"
                     value={angle}
                     onChange={(e) => setAngle(Number(e.target.value))}
                     step="90"
-                    className="w-full px-3 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-1 text-sm border border-border-primary bg-background text-text-primary rounded focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
                 
                 <div>
-                  <label className="block text-sm text-gray-600 mb-1">Mirror:</label>
+                  <label className="block text-sm text-text-secondary mb-1">Mirror:</label>
                   <select 
                     value={mirror}
                     onChange={(e) => setMirror(e.target.value as 'not_mirrored' | 'horizontal' | 'vertical')}
-                    className="w-full px-3 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-1 text-sm border border-border-primary bg-background text-text-primary rounded focus:outline-none focus:ring-2 focus:ring-primary"
                   >
                     <option value="not_mirrored">Not mirrored</option>
                     <option value="horizontal">Horizontal</option>
@@ -214,7 +214,7 @@ export const ComponentPropertiesModal: React.FC<ComponentPropertiesModalProps> =
                       onChange={(e) => setShowPinNumbers(e.target.checked)}
                       className="mr-2"
                     />
-                    <span className="text-sm text-gray-700">Show pin numbers</span>
+                    <span className="text-sm text-text-primary">Show pin numbers</span>
                   </label>
                   
                   <label className="flex items-center">
@@ -224,51 +224,51 @@ export const ComponentPropertiesModal: React.FC<ComponentPropertiesModalProps> =
                       onChange={(e) => setShowPinNames(e.target.checked)}
                       className="mr-2"
                     />
-                    <span className="text-sm text-gray-700">Show pin names</span>
+                    <span className="text-sm text-text-primary">Show pin names</span>
                   </label>
                 </div>
               </div>
             </div>
             
             <div>
-              <h3 className="text-sm font-medium text-gray-700 mb-3">Attributes</h3>
+              <h3 className="text-sm font-medium text-text-primary mb-3">Attributes</h3>
               
               <div className="space-y-2">
                 <label className="flex items-center">
                   <input type="checkbox" className="mr-2" />
-                  <span className="text-sm text-gray-700">Exclude from simulation</span>
+                  <span className="text-sm text-text-primary">Exclude from simulation</span>
                 </label>
                 
                 <label className="flex items-center">
                   <input type="checkbox" className="mr-2" />
-                  <span className="text-sm text-gray-700">Exclude from bill of materials</span>
+                  <span className="text-sm text-text-primary">Exclude from bill of materials</span>
                 </label>
                 
                 <label className="flex items-center">
                   <input type="checkbox" className="mr-2" />
-                  <span className="text-sm text-gray-700">Exclude from board</span>
+                  <span className="text-sm text-text-primary">Exclude from board</span>
                 </label>
                 
                 <label className="flex items-center">
                   <input type="checkbox" className="mr-2" />
-                  <span className="text-sm text-gray-700">Do not populate</span>
+                  <span className="text-sm text-text-primary">Do not populate</span>
                 </label>
               </div>
               
               <div className="mt-6 space-y-3">
-                <button className="w-full px-4 py-2 text-sm text-gray-700 bg-gray-200 rounded hover:bg-gray-300 transition-colors border border-gray-400">
+                <button className="w-full px-4 py-2 text-sm text-text-secondary bg-background border border-border-primary rounded hover:bg-border-primary hover:text-text-primary transition-colors">
                   Update Symbol from Library...
                 </button>
                 
-                <button className="w-full px-4 py-2 text-sm text-gray-700 bg-gray-200 rounded hover:bg-gray-300 transition-colors border border-gray-400">
+                <button className="w-full px-4 py-2 text-sm text-text-secondary bg-background border border-border-primary rounded hover:bg-border-primary hover:text-text-primary transition-colors">
                   Change Symbol...
                 </button>
                 
-                <button className="w-full px-4 py-2 text-sm text-gray-700 bg-gray-200 rounded hover:bg-gray-300 transition-colors border border-gray-400">
+                <button className="w-full px-4 py-2 text-sm text-text-secondary bg-background border border-border-primary rounded hover:bg-border-primary hover:text-text-primary transition-colors">
                   Edit Symbol...
                 </button>
                 
-                <button className="w-full px-4 py-2 text-sm text-gray-700 bg-gray-200 rounded hover:bg-gray-300 transition-colors border border-gray-400">
+                <button className="w-full px-4 py-2 text-sm text-text-secondary bg-background border border-border-primary rounded hover:bg-border-primary hover:text-text-primary transition-colors">
                   Edit Library Symbol...
                 </button>
               </div>
@@ -276,10 +276,10 @@ export const ComponentPropertiesModal: React.FC<ComponentPropertiesModalProps> =
           </div>
           
           {/* Library Link */}
-          <div className="mt-6 pt-4 border-t border-gray-200">
+          <div className="mt-6 pt-4 border-t border-border-primary">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Library link: {component.componentData?.library_name}:{component.componentData?.symbol_name}</span>
-              <button className="px-4 py-1 text-sm text-gray-700 bg-gray-200 rounded hover:bg-gray-300 transition-colors border border-gray-400">
+              <span className="text-sm text-text-secondary">Library link: {component.componentData?.library_name}:{component.componentData?.symbol_name}</span>
+              <button className="px-4 py-1 text-sm text-text-secondary bg-background border border-border-primary rounded hover:bg-border-primary hover:text-text-primary transition-colors">
                 Simulation Model...
               </button>
             </div>

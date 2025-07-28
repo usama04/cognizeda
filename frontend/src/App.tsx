@@ -14,6 +14,7 @@ function App() {
   const [currentSchematic, setCurrentSchematic] = useState<SchematicResponse | undefined>(undefined);
   const [currentSymbol, setCurrentSymbol] = useState<ComponentResponse | undefined>(undefined);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [aiAssistantWidth, setAiAssistantWidth] = useState(320);
   const clearObjects = useCanvasStore((state) => state.clearObjects);
   const selectedObjects = useCanvasStore((state) => state.selectedObjects);
 
@@ -65,7 +66,8 @@ function App() {
             refreshTrigger={refreshTrigger}
           />
         }
-        rightSidebar={<AIAssistantPanel />}
+        rightSidebar={<AIAssistantPanel width={aiAssistantWidth} onWidthChange={setAiAssistantWidth} />}
+        rightSidebarWidth={aiAssistantWidth}
       >
         <SchematicEditor 
           project={currentProject}
@@ -88,7 +90,8 @@ function App() {
             refreshTrigger={refreshTrigger}
           />
         }
-        rightSidebar={<AIAssistantPanel />}
+        rightSidebar={<AIAssistantPanel width={aiAssistantWidth} onWidthChange={setAiAssistantWidth} />}
+        rightSidebarWidth={aiAssistantWidth}
       >
         <SymbolEditor
           project={currentProject}
@@ -111,7 +114,8 @@ function App() {
           refreshTrigger={refreshTrigger}
         />
       }
-      rightSidebar={<AIAssistantPanel />}
+      rightSidebar={<AIAssistantPanel width={aiAssistantWidth} onWidthChange={setAiAssistantWidth} />}
+      rightSidebarWidth={aiAssistantWidth}
     >
       <div className="relative flex-1 h-full">
         <div className="flex items-center justify-center h-full bg-panel rounded-lg">
