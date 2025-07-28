@@ -20,7 +20,9 @@ import {
   Undo,
   Redo,
   RotateCw,
-  RotateCcw
+  RotateCcw,
+  FlipHorizontal,
+  FlipVertical
 } from 'lucide-react';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { CanvasMode, GridUnits } from '../../types/canvas';
@@ -75,74 +77,119 @@ export const Toolbar: React.FC<ToolbarProps> = ({ onAddComponent, isSymbolEditor
     });
   };
 
+  const handleMirror = (direction: 'horizontal' | 'vertical') => {
+    selectedObjects.forEach((objectId: string) => {
+      const obj = useCanvasStore.getState().objects.find((o: any) => o.id === objectId);
+      if (obj) {
+        const currentMirror = obj.mirror || 'not_mirrored';
+        let newMirror: 'not_mirrored' | 'horizontal' | 'vertical';
+        
+        if (direction === 'horizontal') {
+          newMirror = currentMirror === 'horizontal' ? 'not_mirrored' : 'horizontal';
+        } else {
+          newMirror = currentMirror === 'vertical' ? 'not_mirrored' : 'vertical';
+        }
+        
+        updateObject(objectId, { mirror: newMirror });
+      }
+    });
+  };
+
   return (
-    <div className="flex items-center gap-2 px-2 py-1 bg-panel border-b border-border-primary">
-      <ToolbarGroup>
-        {tools.map((tool) => (
-          <ToolButton
-              key={tool.id}
-            icon={tool.icon}
-            label={tool.name}
-            onClick={() => setMode(tool.mode)}
-            isActive={mode === tool.mode}
-          />
-        ))}
-      </ToolbarGroup>
-
-      <ToolbarGroup>
-        <ToolButton icon={<ZoomOut size={18}/>} label="Zoom Out" onClick={() => setZoom(zoom / 1.2)} />
-        <div className="px-2 text-sm text-text-secondary w-16 text-center">{Math.round(zoom * 100)}%</div>
-        <ToolButton icon={<ZoomIn size={18}/>} label="Zoom In" onClick={() => setZoom(zoom * 1.2)} />
-      </ToolbarGroup>
-
-      <ToolbarGroup>
-        <ToolButton 
-          icon={<Grid3X3 size={18}/>} 
-          label={`Grid: ${gridConfig.visible ? 'On' : 'Off'}`}
-          onClick={() => updateGridConfig({ visible: !gridConfig.visible })}
-          isActive={gridConfig.visible}
-        />
-        <ToolButton 
-          icon={<div className="w-[18px]" />}
-          label={`Snap: ${gridConfig.snap ? 'On' : 'Off'}`}
-          onClick={() => updateGridConfig({ snap: !gridConfig.snap })}
-          isActive={gridConfig.snap}
-        />
-        <ToolButton 
-          icon={<div className="w-[18px]" />}
-          label={gridConfig.units === GridUnits.METRIC ? 'mm' : 'in'}
-          onClick={toggleGridUnits}
-        />
-      </ToolbarGroup>
-
-      <ToolbarGroup>
-        <ToolButton icon={<Undo size={18}/>} label="Undo" onClick={undo} disabled={historyIndex === 0} />
-        <ToolButton icon={<Redo size={18}/>} label="Redo" onClick={redo} disabled={historyIndex >= history.length - 1} />
-      </ToolbarGroup>
-
-      {isSymbolEditor && (
+    <div className="bg-panel border-b border-border-primary">
+      {/* First Row: Main Tools */}
+      <div className="flex items-center gap-2 px-2 py-1">
         <ToolbarGroup>
-          <ToolButton icon={<RotateCcw size={18}/>} label="Rotate Left" onClick={() => handleRotate(-90)} disabled={selectedObjects.length === 0}/>
-          <ToolButton icon={<RotateCw size={18}/>} label="Rotate Right" onClick={() => handleRotate(90)} disabled={selectedObjects.length === 0} />
+          {tools.map((tool) => (
+            <ToolButton
+                key={tool.id}
+              icon={tool.icon}
+              label={tool.name}
+              onClick={() => setMode(tool.mode)}
+              isActive={mode === tool.mode}
+            />
+          ))}
         </ToolbarGroup>
-      )}
 
-      <div className="flex-1" />
+        {!isSymbolEditor && (
+          <ToolbarGroup>
+            <ToolButton
+              icon={<Plus size={18} />}
+              label="Add Component"
+              onClick={onAddComponent}
+              className="bg-primary text-white hover:bg-primary/90"
+            />
+          </ToolbarGroup>
+        )}
 
-      {!isSymbolEditor && (
+        <div className="flex-1" />
+
         <ToolbarGroup>
-          <ToolButton
-            icon={<Plus size={18} />}
-            label="Add Component"
-            onClick={onAddComponent}
-            className="bg-primary text-white hover:bg-primary/90"
+          <ToolButton icon={<Layers size={18}/>} label="Layers" onClick={() => {}} />
+        </ToolbarGroup>
+      </div>
+
+      {/* Second Row: Controls */}
+      <div className="flex items-center gap-2 px-2 py-1 border-t border-border-secondary">
+        <ToolbarGroup>
+          <ToolButton icon={<ZoomOut size={18}/>} label="Zoom Out" onClick={() => setZoom(zoom / 1.2)} />
+          <div className="px-2 text-sm text-text-secondary w-16 text-center">{Math.round(zoom * 100)}%</div>
+          <ToolButton icon={<ZoomIn size={18}/>} label="Zoom In" onClick={() => setZoom(zoom * 1.2)} />
+        </ToolbarGroup>
+
+        <ToolbarGroup>
+          <ToolButton 
+            icon={<Grid3X3 size={18}/>} 
+            label={`Grid: ${gridConfig.visible ? 'On' : 'Off'}`}
+            onClick={() => updateGridConfig({ visible: !gridConfig.visible })}
+            isActive={gridConfig.visible}
+          />
+          <ToolButton 
+            icon={<div className="w-[18px]" />}
+            label={`Snap: ${gridConfig.snap ? 'On' : 'Off'}`}
+            onClick={() => updateGridConfig({ snap: !gridConfig.snap })}
+            isActive={gridConfig.snap}
+          />
+          <ToolButton 
+            icon={<div className="w-[18px]" />}
+            label={gridConfig.units === GridUnits.METRIC ? 'mm' : 'in'}
+            onClick={toggleGridUnits}
           />
         </ToolbarGroup>
-      )}
-      
-      <ToolbarGroup>
-        <ToolButton icon={<Layers size={18}/>} label="Layers" onClick={() => {}} />
-      </ToolbarGroup>
+
+        <ToolbarGroup>
+          <ToolButton icon={<Undo size={18}/>} label="Undo" onClick={undo} disabled={historyIndex === 0} />
+          <ToolButton icon={<Redo size={18}/>} label="Redo" onClick={redo} disabled={historyIndex >= history.length - 1} />
+        </ToolbarGroup>
+
+        {/* Rotation and Mirror Controls - Available for both schematic and symbol editors */}
+        <ToolbarGroup>
+          <ToolButton 
+            icon={<RotateCcw size={18}/>} 
+            label="Rotate Left (Space)" 
+            onClick={() => handleRotate(-90)} 
+            disabled={selectedObjects.length === 0}
+          />
+          <ToolButton 
+            icon={<RotateCw size={18}/>} 
+            label="Rotate Right" 
+            onClick={() => handleRotate(90)} 
+            disabled={selectedObjects.length === 0} 
+          />
+          <ToolButton 
+            icon={<FlipHorizontal size={18}/>} 
+            label="Mirror Horizontal" 
+            onClick={() => handleMirror('horizontal')} 
+            disabled={selectedObjects.length === 0} 
+          />
+          <ToolButton 
+            icon={<FlipVertical size={18}/>} 
+            label="Mirror Vertical" 
+            onClick={() => handleMirror('vertical')} 
+            disabled={selectedObjects.length === 0} 
+          />
+        </ToolbarGroup>
+      </div>
     </div>
   );
 }; 

@@ -14,8 +14,35 @@ class SymbolDataFetcher:
     """
     
     @staticmethod
-    def _parse_symbol_pins(symbol_data: str) -> List[Dict[str, Any]]:
-        """Extracts pin information from a KiCad symbol string."""
+    async def _parse_symbol_pins(symbol_data: str, component: Component, db_session: AsyncSession) -> List[Dict[str, Any]]:
+        """Extracts pin information from a KiCad symbol string, handling extended symbols."""
+        # Check if this is an extended symbol
+        if '(extends "' in symbol_data:
+            logger.info(f"Component {component.name} is an extended symbol, resolving parent pins")
+            
+            # Extract parent name from extends declaration
+            extends_match = re.search(r'\(extends\s+"([^"]+)"\)', symbol_data)
+            if extends_match:
+                parent_name = extends_match.group(1)
+                logger.info(f"Extended symbol {component.name} extends {parent_name}")
+                
+                # Get parent component from database
+                stmt = select(Component).where(Component.name == parent_name)
+                result = await db_session.execute(stmt)
+                parent_component = result.scalar_one_or_none()
+                
+                if parent_component and parent_component.symbol_data:
+                    logger.info(f"Found parent component {parent_name}, extracting pins")
+                    # Recursively parse parent pins (in case parent is also extended)
+                    return await SymbolDataFetcher._parse_symbol_pins(parent_component.symbol_data, parent_component, db_session)
+                else:
+                    logger.error(f"Parent component {parent_name} not found or has no symbol_data")
+                    return []
+            else:
+                logger.error(f"No extends declaration found in extended symbol {component.name}")
+                return []
+        
+        # Parse pins from regular symbol data
         pins = []
         # Regex to find pins with name and number
         pin_pattern = re.compile(
@@ -36,6 +63,12 @@ class SymbolDataFetcher:
                 },
                 'angle': float(pin_info['angle'])
             })
+        
+        if pins:
+            logger.info(f"Extracted {len(pins)} pins from {component.name}")
+        else:
+            logger.warning(f"No pins found in symbol data for {component.name}")
+            
         return pins
 
     @staticmethod
@@ -58,7 +91,7 @@ class SymbolDataFetcher:
             symbol_data_map = {}
             for component in components:
                 if component.symbol_data:
-                    pins = SymbolDataFetcher._parse_symbol_pins(component.symbol_data)
+                    pins = await SymbolDataFetcher._parse_symbol_pins(component.symbol_data, component, db_session)
                     symbol_data_map[str(component.id)] = {
                         "raw": component.symbol_data,
                         "pins": pins
@@ -87,7 +120,7 @@ class SymbolDataFetcher:
             component = await db_session.get(Component, component_id)
             if component and component.symbol_data:
                 logger.info(f"Fetched symbol_data for component {component.id} ({component.name})")
-                pins = SymbolDataFetcher._parse_symbol_pins(component.symbol_data)
+                pins = await SymbolDataFetcher._parse_symbol_pins(component.symbol_data, component, db_session)
                 return {
                     "raw": component.symbol_data,
                     "pins": pins

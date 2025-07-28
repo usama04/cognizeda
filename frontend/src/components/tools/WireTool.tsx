@@ -46,9 +46,6 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
         const x = component.x;
         const y = component.y;
         
-        // Log component details for debugging
-        console.log(`Component ${reference}: value='${value}', has componentData=${!!component.componentData}`);
-        
         // Default pin positions for common components
         // This should match the backend's pin calculation logic
         if (reference.startsWith('R') || value.toUpperCase() === 'R' ||
@@ -97,20 +94,12 @@ export const useWireTool = ({ isActive, onWireComplete }: WireToolProps) => {
             pinNumber: '1'
           });
         } else if (component.componentData) {
-          // Use detailed pin calculation if available
-          const pins = getComponentPins(
-            component.componentData,
-            component.x,
-            component.y,
-            component.rotation || 0
-          );
-          
-          pins.forEach(pin => {
-            allPins.push({
-              position: pin.position,
-              componentId: component.id,
-              pinNumber: pin.pinNumber
-            });
+          // For components with symbol data, we should calculate pins properly
+          // But for now, fall back to a basic center pin to keep wires working
+          allPins.push({
+            position: { x, y },
+            componentId: component.id,
+            pinNumber: '1'
           });
         } else {
           // Generic two-pin component

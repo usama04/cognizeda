@@ -3,6 +3,7 @@ import { useCanvasStore } from '../stores/canvasStore';
 import { schematicApi } from '../api/services';
 import type { SchematicResponse, ProjectResponse } from '../types/api';
 import type { CanvasObject } from '../types/canvas';
+import { resolveSymbolForRendering, isExtendedSymbol } from '../utils/symbolResolver';
 
 interface UseAutosaveOptions {
   currentSchematic: SchematicResponse | null;
@@ -28,14 +29,40 @@ export const useAutosave = ({
   const lastSavedDataRef = useRef<string>('');
   const [isSaving, setIsSaving] = useState(false);
 
+  // Resolve extended symbols in canvas objects
+  const resolveExtendedSymbols = useCallback(async (objects: CanvasObject[]): Promise<CanvasObject[]> => {
+    const resolvedObjects = await Promise.all(
+      objects.map(async (obj) => {
+        // Only process component objects that have componentData
+        if (obj.type === 'component' && obj.componentData && isExtendedSymbol(obj.componentData)) {
+          try {
+            const resolvedComponent = await resolveSymbolForRendering(obj.componentData);
+            return {
+              ...obj,
+              componentData: resolvedComponent
+            };
+          } catch (error) {
+            console.error('Failed to resolve extended symbol for object:', obj.id, error);
+            return obj; // Return original if resolution fails
+          }
+        }
+        return obj; // Return non-component objects unchanged
+      })
+    );
+    return resolvedObjects;
+  }, []);
+
   // Serialize canvas data for storage
-  const serializeCanvasData = useCallback((objects: CanvasObject[]): SerializedCanvasData => {
+  const serializeCanvasData = useCallback(async (objects: CanvasObject[]): Promise<SerializedCanvasData> => {
+    // Resolve extended symbols before serializing
+    const resolvedObjects = await resolveExtendedSymbols(objects);
+    
     return {
-      objects,
+      objects: resolvedObjects,
       lastSaved: new Date().toISOString(),
       version: 1
     };
-  }, []);
+  }, [resolveExtendedSymbols]);
 
   // Save function that calls the backend
   const saveToBackend = useCallback(async (objects: CanvasObject[]) => {
@@ -46,7 +73,7 @@ export const useAutosave = ({
     try {
       setIsSaving(true);
       
-      const serializedData = serializeCanvasData(objects);
+      const serializedData = await serializeCanvasData(objects);
       const currentDataString = JSON.stringify(serializedData);
       
       // Skip save if data hasn't changed

@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Group, Rect, Circle, Line, Path, Text } from 'react-konva';
 import type { ComponentResponse } from '../../types/api';
 import type { PinConnection } from '../../types/canvas';
 import { parseKiCadSymbol, type ParsedSymbol, type SymbolShape } from '../../utils/kicadSymbolParserV3';
+import { resolveSymbolForRendering, isExtendedSymbol } from '../../utils/symbolResolver';
 
 interface KiCadSymbolRendererProps {
   component: ComponentResponse;
@@ -96,13 +97,15 @@ const renderShape = (shape: SymbolShape, selected: boolean): React.ReactNode => 
 };
 
 // Calculate pin positions for connections
-export const getKiCadSymbolPins = (
+export const getKiCadSymbolPins = async (
   component: ComponentResponse, 
   x: number, 
   y: number, 
   rotation: number = 0
-): PinConnection[] => {
-  const parsed = parseKiCadSymbol(component.symbol_data);
+): Promise<PinConnection[]> => {
+  // Resolve extended symbols
+  const resolvedComponent = await resolveSymbolForRendering(component);
+  const parsed = parseKiCadSymbol(resolvedComponent.symbol_data);
   if (!parsed) return [];
   
   // Calculate center offset (same as in renderer)
@@ -160,7 +163,58 @@ export const KiCadSymbolRenderer: React.FC<KiCadSymbolRendererProps> = ({
   showPinNames = true,
   showPinNumbers = false,
 }) => {
-  const parsed = parseKiCadSymbol(component.symbol_data);
+  const [resolvedComponent, setResolvedComponent] = useState<ComponentResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(isExtendedSymbol(component));
+
+  useEffect(() => {
+    const resolveSymbol = async () => {
+      if (isExtendedSymbol(component)) {
+        setIsLoading(true);
+        try {
+          const resolved = await resolveSymbolForRendering(component);
+          setResolvedComponent(resolved);
+        } catch (error) {
+          console.error('Failed to resolve symbol:', error);
+          setResolvedComponent(component);
+        } finally {
+          setIsLoading(false);
+        }
+      } else {
+        setResolvedComponent(component);
+        setIsLoading(false);
+      }
+    };
+
+    resolveSymbol();
+  }, [component]);
+
+  // Show loading indicator for extended symbols
+  if (isLoading || !resolvedComponent) {
+    return (
+      <Group x={x} y={y}>
+        <Rect
+          x={-15}
+          y={-7.5}
+          width={30}
+          height={15}
+          fill="transparent"
+          stroke="#6B7280"
+          strokeWidth={1}
+          dash={[3, 3]}
+        />
+        <Text
+          x={-8}
+          y={-4}
+          text="..."
+          fontSize={8}
+          fill="#6B7280"
+          fontFamily="Arial"
+        />
+      </Group>
+    );
+  }
+
+  const parsed = parseKiCadSymbol(resolvedComponent.symbol_data);
   
   // If parsing failed, return null to trigger fallback
   if (!parsed) {

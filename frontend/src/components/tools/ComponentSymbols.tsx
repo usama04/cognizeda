@@ -4,6 +4,7 @@ import type { ComponentResponse } from '../../types/api';
 import type { PinConnection } from '../../types/canvas';
 import { KiCadSymbolRenderer, getKiCadSymbolPins } from './KiCadSymbolRenderer';
 import { parseKiCadSymbol } from '../../utils/kicadSymbolParserV3';
+import { isExtendedSymbol } from '../../utils/symbolResolver';
 
 interface ComponentSymbolProps {
   component: ComponentResponse;
@@ -21,10 +22,10 @@ interface ComponentSymbolProps {
 }
 
 // Helper function to get pin positions for a component
-const getComponentPins = (component: ComponentResponse, x: number, y: number, rotation: number = 0): PinConnection[] => {
+const getComponentPins = async (component: ComponentResponse, x: number, y: number, rotation: number = 0): Promise<PinConnection[]> => {
   // Use the KiCad parser to get pins
   if (component.symbol_data && component.symbol_data.trim() !== '') {
-    return getKiCadSymbolPins(component, x, y, rotation);
+    return await getKiCadSymbolPins(component, x, y, rotation);
   }
   
   // Return empty array if no symbol data
@@ -54,7 +55,27 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
   if (component.symbol_data && component.symbol_data.trim() !== '' && component.symbol_data !== '{}') {
     // Check if it's KiCad format (starts with parentheses)
     if (component.symbol_data.trim().startsWith('(')) {
-      // This is KiCad format
+      // For extended symbols, always use KiCadSymbolRenderer (it will resolve the parent)
+      if (isExtendedSymbol(component)) {
+        return (
+          <KiCadSymbolRenderer
+            component={component}
+            x={x}
+            y={y}
+            rotation={rotation}
+            scale={scale}
+            selected={selected}
+            reference={reference}
+            value={value}
+            showLabels={showLabels}
+            mirror={mirror}
+            showPinNames={showPinNames}
+            showPinNumbers={showPinNumbers}
+          />
+        );
+      }
+      
+      // For regular symbols, check if they can be parsed
       const testParse = parseKiCadSymbol(component.symbol_data);
       if (testParse && (testParse.shapes.length > 0 || testParse.pins.length > 0)) {
         return (
