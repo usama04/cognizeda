@@ -26,10 +26,19 @@ class SymbolDataFetcher:
                 parent_name = extends_match.group(1)
                 logger.info(f"Extended symbol {component.name} extends {parent_name}")
                 
-                # Get parent component from database
-                stmt = select(Component).where(Component.name == parent_name)
+                # Get parent component from database - preferably from same library
+                stmt = select(Component).where(
+                    Component.name == parent_name,
+                    Component.library_name == component.library_name
+                )
                 result = await db_session.execute(stmt)
                 parent_component = result.scalar_one_or_none()
+                
+                # If not found in same library, try any library
+                if not parent_component:
+                    stmt = select(Component).where(Component.name == parent_name).limit(1)
+                    result = await db_session.execute(stmt)
+                    parent_component = result.scalar_one_or_none()
                 
                 if parent_component and parent_component.symbol_data:
                     logger.info(f"Found parent component {parent_name}, extracting pins")
@@ -44,13 +53,20 @@ class SymbolDataFetcher:
         
         # Parse pins from regular symbol data
         pins = []
-        # Regex to find pins with name and number
+        # Updated regex to match actual KiCad pin format with nested effects
+        # Example: (pin passive line (at -3.81 0 0) (length 2.54)
+        #            (name "K" (effects (font (size 1.27 1.27))))
+        #            (number "1" (effects (font (size 1.27 1.27))))
+        #          )
         pin_pattern = re.compile(
             r'\(pin\s+(?P<type>\w+)\s+(?P<style>\w+)\s+'
-            r'\(at\s+(?P<x>[\d\.\-]+)\s+(?P<y>[\d\.\-]+)\s+(?P<angle>[\d\.\-]+)\)\s+'
-            r'\(length\s+(?P<length>[\d\.\-]+)\)\s+'
-            r'\(name\s+"(?P<name>[^"]*)"\s*.*\)\s+'
-            r'\(number\s+"(?P<number>[^"]*)"\s*.*\)'
+            r'\(at\s+(?P<x>[\d\.\-]+)\s+(?P<y>[\d\.\-]+)\s+(?P<angle>[\d\.\-]+)\)\s*'
+            r'\(length\s+(?P<length>[\d\.\-]+)\)\s*'
+            r'(?:.*?)'  # Match any content between length and name (non-greedy)
+            r'\(name\s+"(?P<name>[^"]*)"[^)]*\)\s*'  # Name with possible effects
+            r'(?:.*?)'  # Match any content between name and number (non-greedy)
+            r'\(number\s+"(?P<number>[^"]*)"[^)]*\)',  # Number with possible effects
+            re.DOTALL  # Allow . to match newlines
         )
         for match in pin_pattern.finditer(symbol_data):
             pin_info = match.groupdict()

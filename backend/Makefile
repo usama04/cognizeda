@@ -7,6 +7,18 @@ dropdb:
 install-all:
 	pip install -r requirements.txt
 
+build:
+	docker build -t cognizeda .
+
+deploy:
+	docker run -d --name cognizeda -p 5000:5000 cognizeda
+
+redeploy:
+	docker build -t cognizeda .
+	docker rm -f cognizeda
+	docker run -d --name cognizeda -p 5000:5000 cognizeda
+	docker images prune
+
 run:
 	python main.py
 
@@ -22,4 +34,4 @@ migrate-down:
 migrate-down-all:
 	alembic downgrade base
 
-PHONY: createdb dropdb install-all run generate migrate-up migrate-down migrate-down-all
+PHONY: createdb dropdb install-all build deploy redeploy run generate migrate-up migrate-down migrate-down-all
