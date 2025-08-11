@@ -83,13 +83,13 @@ backend-build:
 	docker build -t $(BACKEND_IMAGE) $(BACKEND_DIR)
 
 backend-deploy:
-    docker rm -f $(BACKEND_CONTAINER)
-    docker run -d --name $(BACKEND_CONTAINER) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
+	-docker rm -f $(BACKEND_CONTAINER) >/dev/null 2>&1 || true
+	docker run -d --name $(BACKEND_CONTAINER) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
 
 backend-redeploy: backend-build
-    docker rm -f $(BACKEND_CONTAINER)
-    docker run -d --name $(BACKEND_CONTAINER) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
-    $(MAKE) prune-images
+	-docker rm -f $(BACKEND_CONTAINER) >/dev/null 2>&1 || true
+	docker run -d --name $(BACKEND_CONTAINER) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
+	$(MAKE) prune-images
 
 backend-stop:
 	docker rm -f $(BACKEND_CONTAINER) || true
@@ -131,13 +131,13 @@ frontend-build:
 	docker build --build-arg VITE_API_BASE_URL=$(API_BASE_PATH) -t $(FRONTEND_IMAGE) $(FRONTEND_DIR)
 
 frontend-deploy:
-    docker rm -f $(FRONTEND_CONTAINER) >/dev/null 2>&1 || true
-    docker run -d --name $(FRONTEND_CONTAINER) -p $(FRONTEND_HOST_PORT):$(FRONTEND_CONTAINER_PORT) $(FRONTEND_IMAGE)
+	-docker rm -f $(FRONTEND_CONTAINER) >/dev/null 2>&1 || true
+	docker run -d --name $(FRONTEND_CONTAINER) -p $(FRONTEND_HOST_PORT):$(FRONTEND_CONTAINER_PORT) $(FRONTEND_IMAGE)
 
 frontend-redeploy: frontend-build
-    docker rm -f $(FRONTEND_CONTAINER) >/dev/null 2>&1 || true
-    docker run -d --name $(FRONTEND_CONTAINER) -p $(FRONTEND_HOST_PORT):$(FRONTEND_CONTAINER_PORT) $(FRONTEND_IMAGE)
-    $(MAKE) prune-images
+	-docker rm -f $(FRONTEND_CONTAINER) >/dev/null 2>&1 || true
+	docker run -d --name $(FRONTEND_CONTAINER) -p $(FRONTEND_HOST_PORT):$(FRONTEND_CONTAINER_PORT) $(FRONTEND_IMAGE)
+	$(MAKE) prune-images
 
 frontend-stop:
 	docker rm -f $(FRONTEND_CONTAINER) || true
