@@ -115,7 +115,8 @@ export const footprintApi = {
 export const projectApi = {
   // Get all projects
   getAll: async (params: { status?: string; limit?: number; offset?: number } = {}): Promise<ProjectResponse[]> => {
-    const response = await apiClient.get('/projects', { params });
+    // Trailing slash avoids proxy-induced scheme downgrades from 301/307 redirects
+    const response = await apiClient.get('/projects/', { params });
     return response.data;
   },
 

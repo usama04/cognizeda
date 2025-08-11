@@ -2,6 +2,7 @@ from fastapi import (
     FastAPI,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.proxy_headers import ProxyHeadersMiddleware
 from settings import settings
 from api.api import api_router
 
@@ -13,6 +14,9 @@ app = FastAPI(
     version="0.1.0",
     debug=settings.debug
 )
+
+# Respect X-Forwarded-* headers from reverse proxies (scheme/host)
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
 
 origins = ["*"]
 
