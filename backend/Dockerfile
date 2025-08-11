@@ -33,7 +33,7 @@ FROM python:3.11.4-alpine AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HOST=0.0.0.0 \
-    PORT=5000
+    PORT=5050
 
 # Runtime shared libraries required by the app and its wheels
 RUN apk add --no-cache \
@@ -53,7 +53,7 @@ COPY . .
 RUN pip install --no-cache-dir --no-index --find-links=/wheels -r requirements.txt && \
     rm -rf /wheels
 
-EXPOSE 5000
+EXPOSE 5050
 
 # Run using uvicorn so we don't rely on __main__ guard
 CMD ["sh", "-c", "uvicorn main:app --host ${HOST} --port ${PORT}"]
