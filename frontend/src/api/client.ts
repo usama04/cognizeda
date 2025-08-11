@@ -1,7 +1,30 @@
 import axios from 'axios';
 
-// Get the base URL from environment variables or use default
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
+// Compute a sensible default API base that works behind a path prefix and with direct IP:port
+// Priority:
+// 1) VITE_API_BASE_URL (absolute or relative) if provided at build-time
+// 2) If the app is being served under "/cognizeda" (e.g., localhost/cognizeda),
+//    call the API under "/cognizedaapi"
+// 3) Fallback to local dev default
+function resolveApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
+  if (configured && configured.trim().length > 0) {
+    return configured;
+  }
+
+  const path = window.location.pathname;
+  const origin = window.location.origin;
+
+  // Prefer relative URL to avoid CORS and preserve scheme/host
+  if (path.startsWith('/cognizeda')) {
+    return '/cognizedaapi/api/v1';
+  }
+
+  // Default for local dev
+  return 'http://localhost:5050/api/v1';
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 // Ensure no trailing slash to avoid double slashes
 const baseURL = API_BASE_URL.endsWith('/') ? API_BASE_URL.slice(0, -1) : API_BASE_URL;
