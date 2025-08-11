@@ -87,7 +87,7 @@ backend-deploy:
     docker run -d --name $(BACKEND_CONTAINER) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
 
 backend-redeploy: backend-build
-    docker rm -f $(BACKEND_CONTAINER) >/dev/null 2>&1 || true
+    docker rm -f $(BACKEND_CONTAINER)
     docker run -d --name $(BACKEND_CONTAINER) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
     $(MAKE) prune-images
 
