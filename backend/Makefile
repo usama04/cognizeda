@@ -17,7 +17,7 @@ redeploy:
 	docker build -t cognizeda .
 	docker rm -f cognizeda
 	docker run -d --name cognizeda -p 5050:5050 cognizeda
-	docker images prune
+	docker image prune -f
 
 run:
 	python main.py
