@@ -16,9 +16,9 @@ FRONTEND_CONTAINER_PORT?= 80
 
 # Docker network
 DOCKER_NETWORK         ?= cognizeda-net
-BACKEND_SERVICE_NAME   ?= backend
-FRONTEND_SERVICE_NAME  ?= frontend
-API_BASE_PATH          ?= http://$(BACKEND_SERVICE_NAME):$(BACKEND_CONTAINER_PORT)/api/v1
+BACKEND_SERVICE_URL   ?= 23.22.197.121:8080
+FRONTEND_SERVICE_URL  ?= frontend
+API_BASE_PATH          ?= http://$(BACKEND_SERVICE_URL)/api/v1
 
 
 # Resolve absolute paths and provide a safe directory runner
