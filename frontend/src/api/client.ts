@@ -13,12 +13,10 @@ function resolveApiBaseUrl(): string {
   }
 
   const path = window.location.pathname;
-  const origin = window.location.origin;
 
   // Prefer relative URL to avoid CORS and preserve scheme/host
-  if (path.startsWith('/cognizeda')) {
-    return '/cognizedaapi/api/v1';
-  }
+  if (path.startsWith('/cognizeda')) return '/cognizedaapi/api/v1';
+  if (path.startsWith('/cognizeda/')) return '/cognizedaapi/api/v1';
 
   // Default for local dev
   return 'http://localhost:5050/api/v1';
