@@ -15,8 +15,8 @@ FRONTEND_HOST_PORT     ?= 8080
 FRONTEND_CONTAINER_PORT?= 80
 
 # Public backend URL used by the frontend at build-time
-BACKEND_SERVICE_URL   ?= 23.22.197.121:5050
-API_BASE_PATH         ?= http://$(BACKEND_SERVICE_URL)/api/v1
+BACKEND_SERVICE_URL   ?= localhost/cognizedaapi
+API_BASE_PATH         ?= https://$(BACKEND_SERVICE_URL)/api/v1
 
 
 # Resolve absolute paths and provide a safe directory runner
