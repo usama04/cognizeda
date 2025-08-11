@@ -83,7 +83,7 @@ backend-build:
 	docker build -t $(BACKEND_IMAGE) $(BACKEND_DIR)
 
 backend-deploy:
-    docker rm -f $(BACKEND_CONTAINER) >/dev/null 2>&1 || true
+    docker rm -f $(BACKEND_CONTAINER)
     docker run -d --name $(BACKEND_CONTAINER) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
 
 backend-redeploy: backend-build
