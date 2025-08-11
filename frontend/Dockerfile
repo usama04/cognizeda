@@ -5,6 +5,10 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# Pass API base URL at build time so Vite can embed it
+ARG VITE_API_BASE_URL
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+
 # Install deps (clean, reproducible)
 COPY package.json package-lock.json ./
 RUN npm ci
