@@ -11,16 +11,20 @@ build:
 	docker build -t cognizeda .
 
 deploy:
-	docker run -d --name cognizeda -p 5000:5000 cognizeda
+	docker run -d --name cognizeda -p 5050:5050 cognizeda
 
 redeploy:
 	docker build -t cognizeda .
 	docker rm -f cognizeda
-	docker run -d --name cognizeda -p 5000:5000 cognizeda
+	docker run -d --name cognizeda -p 5050:5050 cognizeda
 	docker images prune
 
 run:
 	python main.py
+
+delete:
+	docker rm -f cognizeda
+	docker rmi cognizeda
 
 generate:
 	alembic revision --autogenerate -m "$(message)"
@@ -34,4 +38,4 @@ migrate-down:
 migrate-down-all:
 	alembic downgrade base
 
-PHONY: createdb dropdb install-all build deploy redeploy run generate migrate-up migrate-down migrate-down-all
+PHONY: createdb dropdb install-all build deploy redeploy run generate migrate-up migrate-down migrate-down-all delete
