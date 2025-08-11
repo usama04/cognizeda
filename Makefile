@@ -128,7 +128,10 @@ frontend-install:
 	$(call run_in_dir,$(FRONTEND_PATH), npm ci)
 
 frontend-build:
-	docker build --build-arg VITE_API_BASE_URL=$(API_BASE_PATH) -t $(FRONTEND_IMAGE) $(FRONTEND_DIR)
+	docker build \
+		--build-arg VITE_API_BASE_URL=$(API_BASE_PATH) \
+		--build-arg VITE_BASE_PATH=/cognizeda \
+		-t $(FRONTEND_IMAGE) $(FRONTEND_DIR)
 
 frontend-deploy:
 	-docker rm -f $(FRONTEND_CONTAINER) >/dev/null 2>&1 || true
