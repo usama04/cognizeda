@@ -165,6 +165,6 @@ redeploy: backend-redeploy frontend-redeploy
 stop: backend-stop frontend-stop
 
 prune-images:
-	docker images prune -f
+	docker image prune -f
 
 
