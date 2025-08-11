@@ -14,6 +14,12 @@ FRONTEND_CONTAINER     ?= cognizeda-frontend
 FRONTEND_HOST_PORT     ?= 8080
 FRONTEND_CONTAINER_PORT?= 80
 
+# Docker network
+DOCKER_NETWORK         ?= cognizeda-net
+BACKEND_SERVICE_NAME   ?= backend
+FRONTEND_SERVICE_NAME  ?= frontend
+API_BASE_PATH          ?= http://$(BACKEND_SERVICE_NAME):$(BACKEND_CONTAINER_PORT)/api/v1
+
 
 # Resolve absolute paths and provide a safe directory runner
 BACKEND_PATH := $(abspath $(BACKEND_DIR))
@@ -80,11 +86,13 @@ backend-build:
 
 backend-deploy:
 	- docker rm -f $(BACKEND_CONTAINER) >/dev/null 2>&1 || true
-	docker run -d --name $(BACKEND_CONTAINER) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
+	docker network inspect $(DOCKER_NETWORK) >/dev/null 2>&1 || docker network create $(DOCKER_NETWORK)
+	docker run -d --name $(BACKEND_CONTAINER) --network $(DOCKER_NETWORK) --network-alias $(BACKEND_SERVICE_NAME) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
 
 backend-redeploy: backend-build
 	- docker rm -f $(BACKEND_CONTAINER) >/dev/null 2>&1 || true
-	docker run -d --name $(BACKEND_CONTAINER) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
+	docker network inspect $(DOCKER_NETWORK) >/dev/null 2>&1 || docker network create $(DOCKER_NETWORK)
+	docker run -d --name $(BACKEND_CONTAINER) --network $(DOCKER_NETWORK) --network-alias $(BACKEND_SERVICE_NAME) -p $(BACKEND_HOST_PORT):$(BACKEND_CONTAINER_PORT) $(BACKEND_IMAGE)
 	$(MAKE) prune-images
 
 backend-stop:
@@ -124,15 +132,17 @@ frontend-install:
 	$(call run_in_dir,$(FRONTEND_PATH), npm ci)
 
 frontend-build:
-	docker build -t $(FRONTEND_IMAGE) $(FRONTEND_DIR)
+	docker build --build-arg VITE_API_BASE_URL=$(API_BASE_PATH) -t $(FRONTEND_IMAGE) $(FRONTEND_DIR)
 
 frontend-deploy:
 	- docker rm -f $(FRONTEND_CONTAINER) >/dev/null 2>&1 || true
-	docker run -d --name $(FRONTEND_CONTAINER) -p $(FRONTEND_HOST_PORT):$(FRONTEND_CONTAINER_PORT) $(FRONTEND_IMAGE)
+	docker network inspect $(DOCKER_NETWORK) >/dev/null 2>&1 || docker network create $(DOCKER_NETWORK)
+	docker run -d --name $(FRONTEND_CONTAINER) --network $(DOCKER_NETWORK) --network-alias $(FRONTEND_SERVICE_NAME) -p $(FRONTEND_HOST_PORT):$(FRONTEND_CONTAINER_PORT) $(FRONTEND_IMAGE)
 
 frontend-redeploy: frontend-build
 	- docker rm -f $(FRONTEND_CONTAINER) >/dev/null 2>&1 || true
-	docker run -d --name $(FRONTEND_CONTAINER) -p $(FRONTEND_HOST_PORT):$(FRONTEND_CONTAINER_PORT) $(FRONTEND_IMAGE)
+	docker network inspect $(DOCKER_NETWORK) >/dev/null 2>&1 || docker network create $(DOCKER_NETWORK)
+	docker run -d --name $(FRONTEND_CONTAINER) --network $(DOCKER_NETWORK) --network-alias $(FRONTEND_SERVICE_NAME) -p $(FRONTEND_HOST_PORT):$(FRONTEND_CONTAINER_PORT) $(FRONTEND_IMAGE)
 	$(MAKE) prune-images
 
 frontend-stop:
