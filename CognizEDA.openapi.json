@@ -719,7 +719,7 @@
         ],
         "parameters": [
           {
-            "name": "search",
+            "name": "search_query",
             "in": "query",
             "description": "Search term",
             "required": false,
@@ -733,7 +733,7 @@
                 }
               ],
               "description": "Search term",
-              "title": "Search"
+              "title": "Search Query"
             }
           },
           {
@@ -1085,6 +1085,73 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ComponentResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/cognizedaapi/api/v1/components/search/suggestions": {
+      "get": {
+        "summary": "Get Search Suggestions",
+        "deprecated": false,
+        "description": "Get search suggestions based on component names, types, and tags",
+        "operationId": "get_search_suggestions_api_v1_components_search_suggestions_get",
+        "tags": [
+          "components"
+        ],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Search query for suggestions",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Search query for suggestions",
+              "title": "Query"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Get Search Suggestions Api V1 Components Search Suggestions Get"
                 }
               }
             },
@@ -2858,7 +2925,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:5050/cognizedaapi",
+      "url": "http://localhost:5050",
       "description": "Develop Env"
     }
   ],

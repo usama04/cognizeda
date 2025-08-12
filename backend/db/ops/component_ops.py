@@ -1,6 +1,7 @@
 from typing import List, Optional, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete, and_, or_, func, String, case
+from sqlalchemy.dialects.postgresql import JSONB
 from datetime import datetime
 import json
 import logging
@@ -389,8 +390,8 @@ class ComponentOps:
                     and_(
                         func.cast(Component.tags, String).ilike(f"%{query}%"),
                         Component.is_active == True,
-                        Component.tags != None,
-                        Component.tags != []
+                        Component.tags.isnot(None),
+                        func.jsonb_array_length(func.cast(Component.tags, JSONB)) > 0
                     )
                 )
                 .limit(20)  # Get more to extract individual tags
