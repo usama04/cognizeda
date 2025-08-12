@@ -52,10 +52,22 @@ export const SchematicEditor: React.FC<SchematicEditorProps> = ({
       try {
         const data = await schematicApi.getById(schematic.id);
         if (data.cached_data?.objects) {
-          setObjects(data.cached_data.objects);
+          // Normalize incoming objects so they render even if some optional fields are missing
+          const normalized = (data.cached_data.objects as any[]).map((obj: any) => {
+            const type = obj.type === 'net' ? 'wire' : obj.type; // backward-compat for "net"
+            return {
+              layerId: obj.layerId ?? 'default',
+              selected: !!obj.selected,
+              locked: !!obj.locked,
+              visible: obj.visible !== false, // default to visible
+              ...obj,
+              type,
+            };
+          });
+          setObjects(normalized);
         } else {
           setObjects([]);
-      }
+        }
       } catch (error) {
         console.error('Failed to load schematic data:', error);
         setObjects([]);
