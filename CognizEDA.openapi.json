@@ -719,7 +719,7 @@
         ],
         "parameters": [
           {
-            "name": "search_query",
+            "name": "query",
             "in": "query",
             "description": "Search term",
             "required": false,

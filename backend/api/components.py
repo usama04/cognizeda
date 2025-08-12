@@ -108,7 +108,7 @@ async def create_component(
 
 @router.get("/search", response_model=List[ComponentResponse])
 async def search_components(
-    search_query: Optional[str] = Query(None, description="Search term"),
+    query: Optional[str] = Query(None, description="Search term"),
     library_name: Optional[str] = Query(None, description="Filter by library"),
     component_type: Optional[str] = Query(None, description="Filter by type"),
     tags: Optional[List[str]] = Query(None, description="Filter by tags"),
@@ -121,7 +121,7 @@ async def search_components(
     """Search components with filters"""
     components = await ComponentOps.search(
         db,
-        search_term=search_query,
+        search_term=query,
         library_name=library_name,
         component_type=component_type,
         tags=tags,

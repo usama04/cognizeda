@@ -76,7 +76,7 @@ export const ComponentLibraryModal: React.FC<ComponentLibraryModalProps> = ({
     
     try {
       const searchParams: ComponentSearchParams = {
-        search_query: searchTerm || undefined,
+        query: searchTerm || undefined,
         library_name: selectedLibrary || undefined,
         is_active: true,
         limit: 100,
