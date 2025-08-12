@@ -42,7 +42,7 @@ export const resolveSymbolForRendering = async (component: ComponentResponse): P
   try {
     // Search for the parent symbol in the same library
     const results = await componentApi.search({
-      search_query: parentName,
+      query: parentName,
       library_name: component.library_name,
       is_active: true
     });
