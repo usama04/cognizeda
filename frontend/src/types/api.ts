@@ -209,7 +209,7 @@ export interface FootprintUpdate {
 
 // Search parameters
 export interface ComponentSearchParams {
-  search?: string | null;
+  search_query?: string | null;
   library_name?: string | null;
   component_type?: string | null;
   tags?: string[] | null;
