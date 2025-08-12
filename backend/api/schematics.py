@@ -1,7 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import List, Optional
+from typing import List, Optional, Dict, Any, Union
 from pydantic import BaseModel
+try:
+    # Python 3.8+
+    from typing import Literal
+except ImportError:  # pragma: no cover
+    # Fallback for very old typing, but project should be 3.8+
+    from typing_extensions import Literal
 from datetime import datetime
 
 from db.database import get_db
@@ -49,6 +55,65 @@ class SchematicResponse(BaseModel):
     class Config:
         from_attributes = True
 
+
+# ===== Canvas payload (permissive) =====
+class Point(BaseModel):
+    x: float
+    y: float
+
+
+class ComponentData(BaseModel):
+    library_name: Optional[str] = None
+    symbol_name: Optional[str] = None
+    symbol_data: Optional[str] = None
+    pins: Optional[List[Dict[str, Any]]] = None
+
+    class Config:
+        extra = 'allow'
+
+
+class BaseCanvasObject(BaseModel):
+    id: str
+    type: str
+    x: float
+    y: float
+    width: Optional[float] = 0
+    height: Optional[float] = 0
+    rotation: Optional[float] = 0
+
+    class Config:
+        extra = 'allow'
+
+
+class ComponentObject(BaseCanvasObject):
+    type: Literal['component']
+    componentId: Optional[str] = None
+    reference: Optional[str] = None
+    value: Optional[str] = None
+    mirror: Optional[str] = 'not_mirrored'
+    componentData: Optional[ComponentData] = None
+
+
+class WireObject(BaseCanvasObject):
+    type: Literal['wire']
+    points: List[Point]
+    color: Optional[str] = None
+    width: Optional[float] = None
+
+
+class NetLabelObject(BaseCanvasObject):
+    type: Literal['net_label']
+    text: str
+
+
+CanvasObject = Union[ComponentObject, WireObject, NetLabelObject, BaseCanvasObject]
+
+
+class CanvasUpdateRequest(BaseModel):
+    objects: List[CanvasObject]
+
+    class Config:
+        extra = 'allow'
 
 @router.post("/", response_model=SchematicResponse, status_code=status.HTTP_201_CREATED)
 async def create_schematic(
@@ -284,14 +349,21 @@ async def delete_schematic(
 @router.put("/{schematic_id}/canvas", response_model=SchematicResponse)
 async def update_schematic_from_canvas(
     schematic_id: str,
-    canvas_data: dict,
+    canvas_data: CanvasUpdateRequest,
     db: AsyncSession = Depends(get_db)
 ):
     """Update a schematic from canvas data by converting to KiCad format"""
     print(f"\n=== CANVAS ENDPOINT HIT ===")
     print(f"Schematic ID: {schematic_id}")
-    print(f"Canvas data keys: {list(canvas_data.keys()) if canvas_data else 'None'}")
-    print(f"Canvas data type: {type(canvas_data)}")
+    # Normalize to plain dict for downstream services and logging
+    try:
+        data_dict: Dict[str, Any] = canvas_data.dict()  # Pydantic v1
+    except Exception:
+        # Fallback (Pydantic v2 uses model_dump)
+        data_dict = getattr(canvas_data, 'model_dump', lambda: dict(canvas_data))()
+
+    print(f"Canvas data keys: {list(data_dict.keys()) if data_dict else 'None'}")
+    print(f"Canvas data type: {type(data_dict)}")
     
     try:
         # Verify schematic exists
@@ -310,10 +382,10 @@ async def update_schematic_from_canvas(
         
         # Convert canvas data to KiCad schematic format
         print(f"Converting canvas data to KiCad format...")
-        print(f"Number of objects: {len(canvas_data.get('objects', []))}")
+        print(f"Number of objects: {len(data_dict.get('objects', []))}")
         
         kicad_content = await schematic_service.create_schematic_from_canvas(
-            canvas_data, 
+            data_dict,
             page_size=schematic.page_size,
             db_session=db
         )
@@ -331,7 +403,7 @@ async def update_schematic_from_canvas(
             db,
             schematic_id,
             s3_file_path=s3_key,
-            cached_data=canvas_data,
+            cached_data=data_dict,
             version=schematic.version + 1  # Increment version
         )
         

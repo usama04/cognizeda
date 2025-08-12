@@ -356,7 +356,7 @@ async def parse_canvas_to_kicad(
 
 @router.post("/kicad-to-canvas")
 async def kicad_symbol_to_canvas(
-    symbol_content: str = Body(..., description="KiCad symbol file content"),
+    request: "KicadToCanvasRequest",
     db: AsyncSession = Depends(get_db)
 ) -> Dict[str, Any]:
     """
@@ -373,6 +373,7 @@ async def kicad_symbol_to_canvas(
         import re
         
         # Parse KiCad symbol format
+        symbol_content = request.symbol_content
         logger.info(f"Parsing KiCad symbol, content length: {len(symbol_content)}")
         
         # Extract symbol name
@@ -525,6 +526,13 @@ async def kicad_symbol_to_canvas(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to parse KiCad symbol: {str(e)}"
         )
+
+
+class KicadToCanvasRequest(BaseModel):
+    symbol_content: str
+    # Allow future fields without breaking
+    class Config:
+        extra = 'allow'
 
 
 class SaveSymbolRequest(BaseModel):
