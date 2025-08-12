@@ -308,7 +308,9 @@ class SchematicService(BaseKiCadService):
                 for comp in components:
                     comp_id = comp.get('componentId')
                     if comp_id and comp_id in symbol_data_map:
-                        if 'componentData' not in comp:
+                        # Ensure componentData is a dict (initialize if missing or null)
+                        comp_data = comp.get('componentData')
+                        if not isinstance(comp_data, dict):
                             comp['componentData'] = {}
                         # Store both raw and parsed pin data
                         comp['componentData']['symbol_data'] = symbol_data_map[comp_id]["raw"]
