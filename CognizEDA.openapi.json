@@ -20,7 +20,7 @@
     }
   ],
   "paths": {
-    "/api/v1/projects/": {
+    "/cognizedaapi/api/v1/projects/": {
       "post": {
         "summary": "Create Project",
         "deprecated": false,
@@ -147,7 +147,7 @@
         "security": []
       }
     },
-    "/api/v1/projects/{project_id}": {
+    "/cognizedaapi/api/v1/projects/{project_id}": {
       "get": {
         "summary": "Get Project",
         "deprecated": false,
@@ -251,57 +251,9 @@
           }
         },
         "security": []
-      },
-      "delete": {
-        "summary": "Delete Project",
-        "deprecated": false,
-        "description": "Delete a project (soft delete)",
-        "operationId": "delete_project_api_v1_projects__project_id__delete",
-        "tags": [
-          "projects"
-        ],
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "example": "",
-            "schema": {
-              "type": "string",
-              "title": "Project Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "422": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "headers": {}
-          }
-        },
-        "security": []
       }
     },
-    "/api/v1/projects/{project_id}/full": {
+    "/cognizedaapi/api/v1/projects/{project_id}/full": {
       "get": {
         "summary": "Get Project Full",
         "deprecated": false,
@@ -350,7 +302,7 @@
         "security": []
       }
     },
-    "/api/v1/schematics/": {
+    "/cognizedaapi/api/v1/schematics/": {
       "post": {
         "summary": "Create Schematic",
         "deprecated": false,
@@ -397,74 +349,7 @@
         "security": []
       }
     },
-    "/api/v1/schematics/{schematic_id}/upload": {
-      "post": {
-        "summary": "Upload Schematic File",
-        "deprecated": false,
-        "description": "Upload a KiCad schematic file",
-        "operationId": "upload_schematic_file_api_v1_schematics__schematic_id__upload_post",
-        "tags": [
-          "schematics"
-        ],
-        "parameters": [
-          {
-            "name": "schematic_id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "example": "",
-            "schema": {
-              "type": "string",
-              "title": "Schematic Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "file": {
-                    "type": "string",
-                    "format": "binary",
-                    "title": "File",
-                    "example": ""
-                  }
-                },
-                "required": [
-                  "file"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "headers": {}
-          },
-          "422": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "headers": {}
-          }
-        },
-        "security": []
-      }
-    },
-    "/api/v1/schematics/project/{project_id}": {
+    "/cognizedaapi/api/v1/schematics/project/{project_id}": {
       "get": {
         "summary": "List Project Schematics",
         "deprecated": false,
@@ -517,7 +402,7 @@
         "security": []
       }
     },
-    "/api/v1/schematics/{schematic_id}": {
+    "/cognizedaapi/api/v1/schematics/{schematic_id}": {
       "get": {
         "summary": "Get Schematic",
         "deprecated": false,
@@ -621,57 +506,9 @@
           }
         },
         "security": []
-      },
-      "delete": {
-        "summary": "Delete Schematic",
-        "deprecated": false,
-        "description": "Delete a schematic and its child sheets",
-        "operationId": "delete_schematic_api_v1_schematics__schematic_id__delete",
-        "tags": [
-          "schematics"
-        ],
-        "parameters": [
-          {
-            "name": "schematic_id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "example": "",
-            "schema": {
-              "type": "string",
-              "title": "Schematic Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "422": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "headers": {}
-          }
-        },
-        "security": []
       }
     },
-    "/api/v1/schematics/{schematic_id}/download": {
+    "/cognizedaapi/api/v1/schematics/{schematic_id}/download": {
       "get": {
         "summary": "Download Schematic",
         "deprecated": false,
@@ -718,7 +555,7 @@
         "security": []
       }
     },
-    "/api/v1/schematics/{schematic_id}/hierarchy": {
+    "/cognizedaapi/api/v1/schematics/{schematic_id}/hierarchy": {
       "get": {
         "summary": "Get Schematic Hierarchy",
         "deprecated": false,
@@ -765,7 +602,7 @@
         "security": []
       }
     },
-    "/api/v1/schematics/{schematic_id}/canvas": {
+    "/cognizedaapi/api/v1/schematics/{schematic_id}/canvas": {
       "put": {
         "summary": "Update Schematic From Canvas",
         "deprecated": false,
@@ -791,10 +628,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": true,
-                "title": "Canvas Data",
-                "properties": {}
+                "$ref": "#/components/schemas/CanvasUpdateRequest"
               },
               "example": ""
             }
@@ -827,7 +661,7 @@
         "security": []
       }
     },
-    "/api/v1/components/": {
+    "/cognizedaapi/api/v1/components/": {
       "post": {
         "summary": "Create Component",
         "deprecated": false,
@@ -874,7 +708,7 @@
         "security": []
       }
     },
-    "/api/v1/components/search": {
+    "/cognizedaapi/api/v1/components/search": {
       "get": {
         "summary": "Search Components",
         "deprecated": false,
@@ -1046,7 +880,7 @@
         "security": []
       }
     },
-    "/api/v1/components/libraries": {
+    "/cognizedaapi/api/v1/components/libraries": {
       "get": {
         "summary": "List Libraries",
         "deprecated": false,
@@ -1076,7 +910,7 @@
         "security": []
       }
     },
-    "/api/v1/components/library/{library_name}": {
+    "/cognizedaapi/api/v1/components/library/{library_name}": {
       "get": {
         "summary": "Get Library Components",
         "deprecated": false,
@@ -1165,7 +999,7 @@
         "security": []
       }
     },
-    "/api/v1/components/{component_id}": {
+    "/cognizedaapi/api/v1/components/{component_id}": {
       "get": {
         "summary": "Get Component",
         "deprecated": false,
@@ -1269,162 +1103,9 @@
           }
         },
         "security": []
-      },
-      "delete": {
-        "summary": "Delete Component",
-        "deprecated": false,
-        "description": "Delete a component (soft delete - sets is_active to False)",
-        "operationId": "delete_component_api_v1_components__component_id__delete",
-        "tags": [
-          "components"
-        ],
-        "parameters": [
-          {
-            "name": "component_id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "example": "",
-            "schema": {
-              "type": "string",
-              "title": "Component Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "422": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "headers": {}
-          }
-        },
-        "security": []
       }
     },
-    "/api/v1/components/bulk": {
-      "post": {
-        "summary": "Bulk Create Components",
-        "deprecated": false,
-        "description": "Create multiple components at once",
-        "operationId": "bulk_create_components_api_v1_components_bulk_post",
-        "tags": [
-          "components"
-        ],
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/ComponentCreate"
-                },
-                "type": "array",
-                "title": "Components"
-              },
-              "example": ""
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ComponentResponse"
-                  },
-                  "type": "array",
-                  "title": "Response Bulk Create Components Api V1 Components Bulk Post"
-                }
-              }
-            },
-            "headers": {}
-          },
-          "422": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "headers": {}
-          }
-        },
-        "security": []
-      }
-    },
-    "/api/v1/components/bulk-update": {
-      "post": {
-        "summary": "Bulk Update Components",
-        "deprecated": false,
-        "description": "Update multiple components at once",
-        "operationId": "bulk_update_components_api_v1_components_bulk_update_post",
-        "tags": [
-          "components"
-        ],
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_bulk_update_components_api_v1_components_bulk_update_post"
-              },
-              "example": ""
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Bulk Update Components Api V1 Components Bulk Update Post",
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "422": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "headers": {}
-          }
-        },
-        "security": []
-      }
-    },
-    "/api/v1/components/filters": {
+    "/cognizedaapi/api/v1/components/filters": {
       "get": {
         "summary": "Get Search Filters",
         "deprecated": false,
@@ -1453,7 +1134,7 @@
         "security": []
       }
     },
-    "/api/v1/components/{component_id}/download": {
+    "/cognizedaapi/api/v1/components/{component_id}/download": {
       "get": {
         "summary": "Download Component",
         "deprecated": false,
@@ -1500,7 +1181,7 @@
         "security": []
       }
     },
-    "/api/v1/symbols/generate-kicad-symbol": {
+    "/cognizedaapi/api/v1/symbols/generate-kicad-symbol": {
       "post": {
         "summary": "Generate Kicad Symbol",
         "deprecated": false,
@@ -1550,7 +1231,7 @@
         "security": []
       }
     },
-    "/api/v1/symbols/parse-canvas-to-kicad": {
+    "/cognizedaapi/api/v1/symbols/parse-canvas-to-kicad": {
       "post": {
         "summary": "Parse Canvas To Kicad",
         "deprecated": false,
@@ -1603,7 +1284,7 @@
         "security": []
       }
     },
-    "/api/v1/symbols/kicad-to-canvas": {
+    "/cognizedaapi/api/v1/symbols/kicad-to-canvas": {
       "post": {
         "summary": "Kicad Symbol To Canvas",
         "deprecated": false,
@@ -1617,9 +1298,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "string",
-                "title": "Symbol Content",
-                "description": "KiCad symbol file content"
+                "$ref": "#/components/schemas/KicadToCanvasRequest"
               },
               "example": ""
             }
@@ -1655,7 +1334,7 @@
         "security": []
       }
     },
-    "/api/v1/symbols/save-to-s3": {
+    "/cognizedaapi/api/v1/symbols/save-to-s3": {
       "post": {
         "summary": "Save Symbol To S3",
         "deprecated": false,
@@ -1709,25 +1388,70 @@
   "webhooks": {},
   "components": {
     "schemas": {
-      "Body_bulk_update_components_api_v1_components_bulk_update_post": {
+      "BaseCanvasObject": {
         "properties": {
-          "component_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Component Ids"
+          "id": {
+            "type": "string",
+            "title": "Id"
           },
-          "update_data": {
-            "$ref": "#/components/schemas/ComponentUpdate"
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width",
+            "default": 0
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "default": 0
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotation",
+            "default": 0
           }
         },
+        "additionalProperties": true,
         "type": "object",
         "required": [
-          "component_ids",
-          "update_data"
+          "id",
+          "type",
+          "x",
+          "y"
         ],
-        "title": "Body_bulk_update_components_api_v1_components_bulk_update_post"
+        "title": "BaseCanvasObject"
       },
       "ComponentCreate": {
         "properties": {
@@ -1980,6 +1704,36 @@
         ],
         "title": "ComponentResponse"
       },
+      "CanvasUpdateRequest": {
+        "properties": {
+          "objects": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ComponentObject"
+                },
+                {
+                  "$ref": "#/components/schemas/WireObject"
+                },
+                {
+                  "$ref": "#/components/schemas/NetLabelObject"
+                },
+                {
+                  "$ref": "#/components/schemas/BaseCanvasObject"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Objects"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "objects"
+        ],
+        "title": "CanvasUpdateRequest"
+      },
       "ComponentUpdate": {
         "properties": {
           "name": {
@@ -2101,6 +1855,183 @@
         "type": "object",
         "title": "ComponentUpdate"
       },
+      "ComponentData": {
+        "properties": {
+          "library_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Name"
+          },
+          "symbol_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Name"
+          },
+          "symbol_data": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Data"
+          },
+          "pins": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "properties": {}
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pins"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "ComponentData"
+      },
+      "ComponentObject": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "component",
+            "title": "Type"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width",
+            "default": 0
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "default": 0
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotation",
+            "default": 0
+          },
+          "componentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Componentid"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "mirror": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mirror",
+            "default": "not_mirrored"
+          },
+          "componentData": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComponentData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "x",
+          "y"
+        ],
+        "title": "ComponentObject"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2155,6 +2086,20 @@
           "name"
         ],
         "title": "ProjectCreate"
+      },
+      "KicadToCanvasRequest": {
+        "properties": {
+          "symbol_content": {
+            "type": "string",
+            "title": "Symbol Content"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "symbol_content"
+        ],
+        "title": "KicadToCanvasRequest"
       },
       "ProjectResponse": {
         "properties": {
@@ -2290,6 +2235,77 @@
         },
         "type": "object",
         "title": "ProjectUpdate"
+      },
+      "NetLabelObject": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "net_label",
+            "title": "Type"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width",
+            "default": 0
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "default": 0
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotation",
+            "default": 0
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "x",
+          "y",
+          "text"
+        ],
+        "title": "NetLabelObject"
       },
       "ProjectWithRelations": {
         "properties": {
@@ -2597,6 +2613,24 @@
         ],
         "title": "SchematicResponse"
       },
+      "Point": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "Point"
+      },
       "SchematicUpdate": {
         "properties": {
           "name": {
@@ -2734,6 +2768,90 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WireObject": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "const": "wire",
+            "title": "Type"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "default": 0
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotation",
+            "default": 0
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "x",
+          "y",
+          "points"
+        ],
+        "title": "WireObject"
       }
     },
     "securitySchemes": {}

@@ -81,7 +81,7 @@ export const ComponentLibrary: React.FC<ComponentLibraryProps> = ({ onComponentS
     
     try {
       const searchParams: ComponentSearchParams = {
-        search: searchTerm || undefined,
+        search_query: searchTerm || undefined,
         library_name: selectedLibrary || undefined,
         component_type: selectedType || undefined,
         is_active: true,
