@@ -21,5 +21,7 @@ class Settings():
     aws_s3_secret_key = os.getenv("AWS_S3_SECRET_KEY")
     aws_s3_bucket_name = os.getenv("AWS_S3_BUCKET_NAME")
     aws_s3_region = os.getenv("AWS_S3_REGION")
+    # Public base URL for serving widgets/resources (e.g., your ngrok URL)
+    public_base_url = os.getenv("PUBLIC_BASE_URL", "")
     
 settings = Settings()

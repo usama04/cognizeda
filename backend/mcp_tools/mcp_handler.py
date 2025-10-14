@@ -1,0 +1,353 @@
+"""
+MCP HTTP/JSON-RPC handler for ChatGPT Apps SDK.
+Handles MCP protocol requests and routes them to appropriate tools.
+"""
+from fastapi import Request
+from typing import Dict, Any
+import json
+from db.database import AsyncSessionLocal
+
+
+async def handle_mcp_request(request: Request) -> Dict[str, Any]:
+    """
+    Handle MCP JSON-RPC requests.
+    
+    Args:
+        request: FastAPI request object
+    
+    Returns:
+        JSON-RPC response
+    """
+    if request.method == "GET":
+        # Return server info for GET requests
+        return {
+            "name": "CognizEDA",
+            "version": "1.0.0",
+            "protocol_version": "2024-11-05",
+            "capabilities": {
+                "prompts": {},
+                "tools": {}
+            }
+        }
+    
+    # Handle POST requests - JSON-RPC protocol
+    try:
+        body = await request.json()
+        method = body.get("method", "")
+        
+        # Handle different MCP methods
+        if method == "initialize":
+            return _handle_initialize(body)
+        elif method == "tools/list":
+            return _handle_tools_list(body)
+        elif method == "tools/call":
+            return await _handle_tool_call(body)
+        
+        # Default response for unknown methods
+        return {
+            "jsonrpc": "2.0",
+            "id": body.get("id"),
+            "result": {}
+        }
+    except Exception as e:
+        return {
+            "jsonrpc": "2.0",
+            "id": body.get("id", None),
+            "error": {
+                "code": -32603,
+                "message": str(e)
+            }
+        }
+
+
+def _handle_initialize(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Handle initialize request."""
+    return {
+        "jsonrpc": "2.0",
+        "id": body.get("id"),
+        "result": {
+            "protocolVersion": "2024-11-05",
+            "capabilities": {
+                "prompts": {},
+                "tools": {
+                    "listChanged": False
+                }
+            },
+            "serverInfo": {
+                "name": "CognizEDA",
+                "version": "1.0.0"
+            }
+        }
+    }
+
+
+def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Handle tools/list request - return all available tools."""
+    return {
+        "jsonrpc": "2.0",
+        "id": body.get("id"),
+        "result": {
+            "tools": [
+                {
+                    "name": "search_components",
+                    "description": "Search component library for parts to use in circuit design",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "query": {"type": "string"},
+                            "library_name": {"type": "string"},
+                            "component_type": {"type": "string"},
+                            "limit": {"type": "number"}
+                        }
+                    }
+                },
+                {
+                    "name": "design_schematic",
+                    "description": "Design a circuit schematic and generate KiCad .kicad_sch file. You design the circuit based on requirements and provide canvas JSON.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "canvas_json": {"type": "object", "description": "Circuit design with components and wires"},
+                            "page_size": {"type": "string"}
+                        },
+                        "required": ["canvas_json"]
+                    }
+                },
+                {
+                    "name": "design_symbol",
+                    "description": "Design a component symbol and generate KiCad .kicad_sym file. You design the symbol based on datasheet/requirements.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "canvas_json": {"type": "object", "description": "Symbol design with shapes and pins"},
+                            "symbol_name": {"type": "string"},
+                            "reference": {"type": "string"}
+                        },
+                        "required": ["canvas_json", "symbol_name"]
+                    }
+                },
+                {
+                    "name": "validate_circuit",
+                    "description": "Validate circuit design for electrical rule violations (ERC)",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "canvas_json": {"type": "object"}
+                        },
+                        "required": ["canvas_json"]
+                    }
+                },
+                {
+                    "name": "suggest_improvements",
+                    "description": "Suggest improvements for circuit design (power integrity, signal integrity, layout)",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "canvas_json": {"type": "object"},
+                            "focus": {"type": "string", "enum": ["power", "signal_integrity", "cost", "size"]}
+                        },
+                        "required": ["canvas_json"]
+                    }
+                },
+                {
+                    "name": "explain_design",
+                    "description": "Explain what a circuit does and how it works",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "canvas_json": {"type": "object"}
+                        },
+                        "required": ["canvas_json"]
+                    }
+                },
+                {
+                    "name": "calculate_values",
+                    "description": "Calculate component values for common circuits (voltage dividers, filters, gain stages)",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "circuit_type": {"type": "string", "enum": ["voltage_divider", "rc_filter", "non_inverting_gain"]},
+                            "parameters": {"type": "object"}
+                        },
+                        "required": ["circuit_type", "parameters"]
+                    }
+                },
+                {
+                    "name": "create_project",
+                    "description": "Create a new project to organize circuit designs",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "name": {"type": "string"},
+                            "description": {"type": "string"}
+                        },
+                        "required": ["name"]
+                    }
+                },
+                {
+                    "name": "list_projects",
+                    "description": "List all projects",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "limit": {"type": "number"}
+                        }
+                    }
+                },
+                {
+                    "name": "save_schematic",
+                    "description": "Save a designed schematic to a project",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "project_id": {"type": "string"},
+                            "name": {"type": "string"},
+                            "canvas_json": {"type": "object"},
+                            "kicad_sch": {"type": "string"}
+                        },
+                        "required": ["project_id", "name", "canvas_json", "kicad_sch"]
+                    }
+                },
+                {
+                    "name": "save_symbol",
+                    "description": "Save a designed symbol to a project",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "project_id": {"type": "string"},
+                            "symbol_name": {"type": "string"},
+                            "canvas_json": {"type": "object"},
+                            "kicad_sym": {"type": "string"},
+                            "reference": {"type": "string"}
+                        },
+                        "required": ["project_id", "symbol_name", "canvas_json", "kicad_sym"]
+                    }
+                },
+                {
+                    "name": "get_project_contents",
+                    "description": "Get all schematics and symbols in a project",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "project_id": {"type": "string"}
+                        },
+                        "required": ["project_id"]
+                    }
+                }
+            ]
+        }
+    }
+
+
+async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Handle tools/call request - execute a tool."""
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    params = body.get("params", {})
+    tool_name = params.get("name")
+    tool_args = params.get("arguments", {})
+    
+    logger.info(f"MCP tool call: {tool_name} with args: {list(tool_args.keys())}")
+    
+    try:
+        # Route to appropriate tool implementation
+        if tool_name == "search_components":
+            from mcp_tools.tools import search_components_tool
+            async with AsyncSessionLocal() as db:
+                result = await search_components_tool(db, **tool_args)
+        elif tool_name == "design_schematic":
+            from mcp_tools.tools import design_schematic_tool
+            async with AsyncSessionLocal() as db:
+                result = await design_schematic_tool(db, **tool_args)
+        elif tool_name == "design_symbol":
+            from mcp_tools.tools import design_symbol_tool
+            result = await design_symbol_tool(**tool_args)
+        elif tool_name == "validate_circuit":
+            from mcp_tools.engineering_tools import validate_circuit_tool
+            result = await validate_circuit_tool(**tool_args)
+        elif tool_name == "suggest_improvements":
+            from mcp_tools.engineering_tools import suggest_improvements_tool
+            result = await suggest_improvements_tool(**tool_args)
+        elif tool_name == "explain_design":
+            from mcp_tools.engineering_tools import explain_design_tool
+            result = await explain_design_tool(**tool_args)
+        elif tool_name == "calculate_values":
+            from mcp_tools.engineering_tools import calculate_values_tool
+            result = await calculate_values_tool(**tool_args)
+        elif tool_name == "create_project":
+            from mcp_tools.project_tools import create_project_tool
+            async with AsyncSessionLocal() as db:
+                result = await create_project_tool(db, **tool_args)
+        elif tool_name == "list_projects":
+            from mcp_tools.project_tools import list_projects_tool
+            async with AsyncSessionLocal() as db:
+                result = await list_projects_tool(db, **tool_args)
+        elif tool_name == "save_schematic":
+            from mcp_tools.project_tools import save_schematic_to_project_tool
+            async with AsyncSessionLocal() as db:
+                result = await save_schematic_to_project_tool(db, **tool_args)
+        elif tool_name == "save_symbol":
+            from mcp_tools.project_tools import save_symbol_to_project_tool
+            async with AsyncSessionLocal() as db:
+                result = await save_symbol_to_project_tool(db, **tool_args)
+        elif tool_name == "get_project_contents":
+            from mcp_tools.project_tools import get_project_contents_tool
+            async with AsyncSessionLocal() as db:
+                result = await get_project_contents_tool(db, **tool_args)
+        else:
+            return {
+                "jsonrpc": "2.0",
+                "id": body.get("id"),
+                "error": {"code": -32601, "message": f"Unknown tool: {tool_name}"}
+            }
+        
+        # Format response – include widget resource if available and absolute URL
+        content = []
+        try:
+            from settings import settings as app_settings
+            public_base = (app_settings.public_base_url or "").rstrip("/")
+        except Exception:
+            public_base = ""
+
+        if isinstance(result, dict) and result.get("widget_url"):
+            widget_url = result["widget_url"]
+            if widget_url.startswith("/") and public_base:
+                widget_url = f"{public_base}{widget_url}"
+
+            content.append({
+                "type": "resource",
+                "resource": {
+                    "uri": widget_url,
+                    "mimeType": "text/html",
+                    "text": result.get("summary", "")
+                }
+            })
+
+        # Always include the JSON as text for transparency
+        content.append({
+            "type": "text",
+            "text": json.dumps(result, indent=2)
+        })
+
+        return {
+            "jsonrpc": "2.0",
+            "id": body.get("id"),
+            "result": {
+                "content": content
+            }
+        }
+    except Exception as e:
+        import traceback
+        logger.error(f"Error executing tool {tool_name}: {str(e)}")
+        logger.error(traceback.format_exc())
+        return {
+            "jsonrpc": "2.0",
+            "id": body.get("id"),
+            "error": {
+                "code": -32603,
+                "message": str(e),
+                "data": {"traceback": traceback.format_exc()}
+            }
+        }
+
