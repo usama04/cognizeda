@@ -42,6 +42,8 @@ async def handle_mcp_request(request: Request) -> Dict[str, Any]:
             return _handle_prompts_list(body)
         elif method == "prompts/get":
             return _handle_prompt_get(body)
+        elif method == "resources/read":
+            return await _handle_read_resource(body)
         elif method == "tools/list":
             return _handle_tools_list(body)
         elif method == "tools/call":
@@ -149,6 +151,78 @@ def _handle_prompt_get(body: Dict[str, Any]) -> Dict[str, Any]:
             ]
         }
     }
+
+
+async def _handle_read_resource(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Handle resources/read request - return widget HTML."""
+    import logging
+    import os
+    logger = logging.getLogger(__name__)
+    
+    params = body.get("params", {})
+    resource_uri = params.get("uri", "")
+    
+    logger.info(f"Resource read request for: {resource_uri}")
+    
+    try:
+        # Extract path from URI (remove base URL if present)
+        from settings import settings
+        public_base = (settings.public_base_url or "").rstrip("/")
+        
+        if resource_uri.startswith(public_base):
+            resource_path = resource_uri[len(public_base):]
+        elif resource_uri.startswith("http"):
+            # Parse URL to get path
+            from urllib.parse import urlparse
+            resource_path = urlparse(resource_uri).path
+        else:
+            resource_path = resource_uri
+        
+        # Remove leading slash and resolve to file
+        resource_path = resource_path.lstrip("/")
+        file_path = os.path.join(os.path.dirname(__file__), "..", resource_path)
+        
+        logger.info(f"Reading file: {file_path}")
+        
+        if not os.path.exists(file_path):
+            return {
+                "jsonrpc": "2.0",
+                "id": body.get("id"),
+                "error": {
+                    "code": -32602,
+                    "message": f"Resource not found: {resource_path}"
+                }
+            }
+        
+        # Read and return HTML content
+        with open(file_path, 'r', encoding='utf-8') as f:
+            html_content = f.read()
+        
+        return {
+            "jsonrpc": "2.0",
+            "id": body.get("id"),
+            "result": {
+                "contents": [
+                    {
+                        "uri": resource_uri,
+                        "mimeType": "text/html+skybridge",
+                        "text": html_content
+                    }
+                ]
+            }
+        }
+    except Exception as e:
+        import traceback
+        logger.error(f"Error reading resource: {str(e)}")
+        logger.error(traceback.format_exc())
+        return {
+            "jsonrpc": "2.0",
+            "id": body.get("id"),
+            "error": {
+                "code": -32603,
+                "message": str(e)
+            }
+        }
 
 
 def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
@@ -477,33 +551,29 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
                 "error": {"code": -32601, "message": f"Unknown tool: {tool_name}"}
             }
         
-        # Format response – include widget resource if available and absolute URL
+        # Format response using OpenAI Apps SDK widget protocol
         content = []
-        try:
-            from settings import settings as app_settings
-            public_base = (app_settings.public_base_url or "").rstrip("/")
-        except Exception:
-            public_base = ""
-
-        if isinstance(result, dict) and result.get("widget_url"):
-            widget_url = result["widget_url"]
-            if widget_url.startswith("/") and public_base:
-                widget_url = f"{public_base}{widget_url}"
-
-            content.append({
-                "type": "resource",
-                "resource": {
-                    "uri": widget_url,
-                    "mimeType": "text/html",
-                    "text": result.get("summary", "")
-                }
-            })
-
-        # Always include the JSON as text for transparency
+        structured_content = {}
+        meta = {}
+        
+        # Always include text content
         content.append({
             "type": "text",
-            "text": json.dumps(result, indent=2)
+            "text": result.get("summary", json.dumps(result, indent=2))
         })
+        
+        # If widget_url exists, add outputTemplate metadata
+        if isinstance(result, dict) and result.get("widget_url"):
+            widget_url = result["widget_url"]
+            
+            # Add outputTemplate to _meta for widget rendering
+            meta["openai/outputTemplate"] = {
+                "resourceURI": widget_url
+            }
+            
+            # Add canvas_json as structured content for widget data binding
+            if result.get("canvas_json"):
+                structured_content = result["canvas_json"]
 
         response = {
             "jsonrpc": "2.0",
@@ -512,6 +582,12 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
                 "content": content
             }
         }
+        
+        # Add optional fields if present
+        if structured_content:
+            response["result"]["structuredContent"] = structured_content
+        if meta:
+            response["result"]["_meta"] = meta
         
         # Log the response we're sending
         logger.info(f"=== MCP Response ===")
