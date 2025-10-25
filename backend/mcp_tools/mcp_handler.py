@@ -167,6 +167,28 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                     }
                 },
                 {
+                    "name": "render_schematic_canvas",
+                    "description": "Render a schematic canvas for visual preview. Use this to show the user what their circuit looks like without generating KiCad files yet.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "canvas_json": {"type": "object", "description": "Canvas data to visualize"}
+                        },
+                        "required": ["canvas_json"]
+                    }
+                },
+                {
+                    "name": "render_symbol_canvas",
+                    "description": "Render a symbol canvas for visual preview. Use this to show the user what their symbol looks like.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "canvas_json": {"type": "object", "description": "Symbol canvas to visualize"}
+                        },
+                        "required": ["canvas_json"]
+                    }
+                },
+                {
                     "name": "search_components",
                     "description": "Search component library for parts to use in circuit design",
                     "inputSchema": {
@@ -370,6 +392,12 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
         if tool_name == "get_design_instructions":
             from mcp_tools.instruction_tools import get_design_instructions_tool
             result = await get_design_instructions_tool()
+        elif tool_name == "render_schematic_canvas":
+            from mcp_tools.instruction_tools import render_schematic_canvas_tool
+            result = await render_schematic_canvas_tool(**tool_args)
+        elif tool_name == "render_symbol_canvas":
+            from mcp_tools.instruction_tools import render_symbol_canvas_tool
+            result = await render_symbol_canvas_tool(**tool_args)
         elif tool_name == "search_components":
             from mcp_tools.tools import search_components_tool
             async with AsyncSessionLocal() as db:
