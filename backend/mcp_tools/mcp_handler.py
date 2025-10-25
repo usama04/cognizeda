@@ -38,6 +38,10 @@ async def handle_mcp_request(request: Request) -> Dict[str, Any]:
         # Handle different MCP methods
         if method == "initialize":
             return _handle_initialize(body)
+        elif method == "prompts/list":
+            return _handle_prompts_list(body)
+        elif method == "prompts/get":
+            return _handle_prompt_get(body)
         elif method == "tools/list":
             return _handle_tools_list(body)
         elif method == "tools/call":
@@ -68,7 +72,9 @@ def _handle_initialize(body: Dict[str, Any]) -> Dict[str, Any]:
         "result": {
             "protocolVersion": "2024-11-05",
             "capabilities": {
-                "prompts": {},
+                "prompts": {
+                    "listChanged": False
+                },
                 "tools": {
                     "listChanged": False
                 }
@@ -81,6 +87,70 @@ def _handle_initialize(body: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _handle_prompts_list(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Handle prompts/list request - return all available prompts."""
+    return {
+        "jsonrpc": "2.0",
+        "id": body.get("id"),
+        "result": {
+            "prompts": [
+                {
+                    "name": "schematic_design_instructions",
+                    "description": "Instructions for designing circuit schematics with proper canvas JSON schema",
+                    "arguments": []
+                },
+                {
+                    "name": "symbol_design_instructions",
+                    "description": "Instructions for designing component symbols with proper canvas JSON schema",
+                    "arguments": []
+                }
+            ]
+        }
+    }
+
+
+def _handle_prompt_get(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Handle prompts/get request - return specific prompt content."""
+    from mcp_tools.prompts import SCHEMATIC_DESIGN_INSTRUCTIONS, SYMBOL_DESIGN_INSTRUCTIONS
+    
+    params = body.get("params", {})
+    prompt_name = params.get("name")
+    
+    prompts_map = {
+        "schematic_design_instructions": SCHEMATIC_DESIGN_INSTRUCTIONS,
+        "symbol_design_instructions": SYMBOL_DESIGN_INSTRUCTIONS
+    }
+    
+    prompt_text = prompts_map.get(prompt_name, "")
+    
+    if not prompt_text:
+        return {
+            "jsonrpc": "2.0",
+            "id": body.get("id"),
+            "error": {
+                "code": -32602,
+                "message": f"Unknown prompt: {prompt_name}"
+            }
+        }
+    
+    return {
+        "jsonrpc": "2.0",
+        "id": body.get("id"),
+        "result": {
+            "description": f"Instructions for {prompt_name}",
+            "messages": [
+                {
+                    "role": "user",
+                    "content": {
+                        "type": "text",
+                        "text": prompt_text
+                    }
+                }
+            ]
+        }
+    }
+
+
 def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
     """Handle tools/list request - return all available tools."""
     return {
@@ -88,6 +158,14 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
         "id": body.get("id"),
         "result": {
             "tools": [
+                {
+                    "name": "get_design_instructions",
+                    "description": "⚠️ MANDATORY: Call this FIRST before any design task! Returns the complete canvas JSON schemas and conventions you MUST follow for schematics and symbols. Without these instructions, you will generate incorrect data structures.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {}
+                    }
+                },
                 {
                     "name": "search_components",
                     "description": "Search component library for parts to use in circuit design",
@@ -103,7 +181,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "design_schematic",
-                    "description": "Design a circuit schematic and generate KiCad .kicad_sch file. You design the circuit based on requirements and provide canvas JSON.",
+                    "description": "Design a circuit schematic and generate KiCad file. ⚠️ PREREQUISITE: Call get_design_instructions first! You must use the exact canvas JSON schema with objects array containing type:'component', type:'wire', etc.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -115,7 +193,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "design_symbol",
-                    "description": "Design a component symbol and generate KiCad .kicad_sym file. You design the symbol based on datasheet/requirements.",
+                    "description": "Design a component symbol and generate KiCad file. ⚠️ PREREQUISITE: Call get_design_instructions first! You must use the exact canvas JSON schema with units array containing shapes and pins.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -289,7 +367,10 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
     
     try:
         # Route to appropriate tool implementation
-        if tool_name == "search_components":
+        if tool_name == "get_design_instructions":
+            from mcp_tools.instruction_tools import get_design_instructions_tool
+            result = await get_design_instructions_tool()
+        elif tool_name == "search_components":
             from mcp_tools.tools import search_components_tool
             async with AsyncSessionLocal() as db:
                 result = await search_components_tool(db, **tool_args)
@@ -377,10 +458,13 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
         
         # Log the response we're sending
         logger.info(f"=== MCP Response ===")
-        logger.info(f"Response preview: {json.dumps(response, indent=2)[:1000]}")
+        logger.info(f"Tool result type: {type(result).__name__}")
+        logger.info(f"Tool result keys: {list(result.keys()) if isinstance(result, dict) else 'N/A'}")
+        logger.info(f"Response preview: {json.dumps(response, indent=2)[:1500]}")
         logger.info(f"Content items: {len(content)}")
         if isinstance(result, dict) and result.get("widget_url"):
             logger.info(f"Widget URL included: {result['widget_url']}")
+        logger.info(f"Full response: {json.dumps(response)[:2000]}")
         
         return response
     except Exception as e:
