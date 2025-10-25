@@ -247,6 +247,36 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
     params = body.get("params", {})
     tool_name = params.get("name")
     tool_args = params.get("arguments", {})
+
+    # Be lenient with argument formats: accept JSON strings as well
+    if isinstance(tool_args, str):
+        try:
+            tool_args = json.loads(tool_args)
+        except Exception as parse_err:
+            # Try to fix common truncation issues (remove trailing commas/whitespace)
+            try:
+                tool_args = json.loads(tool_args.strip().rstrip(","))
+            except Exception:
+                return {
+                    "jsonrpc": "2.0",
+                    "id": body.get("id"),
+                    "error": {
+                        "code": -32602,
+                        "message": f"arguments must be valid JSON: {parse_err}"
+                    }
+                }
+    elif tool_args is None:
+        tool_args = {}
+    elif not isinstance(tool_args, dict):
+        # Unexpected type
+        return {
+            "jsonrpc": "2.0",
+            "id": body.get("id"),
+            "error": {
+                "code": -32602,
+                "message": f"arguments must be an object, got {type(tool_args).__name__}"
+            }
+        }
     
     logger.info(f"MCP tool call: {tool_name} with args: {list(tool_args.keys())}")
     
