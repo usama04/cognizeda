@@ -367,13 +367,22 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
             "text": json.dumps(result, indent=2)
         })
 
-        return {
+        response = {
             "jsonrpc": "2.0",
             "id": body.get("id"),
             "result": {
                 "content": content
             }
         }
+        
+        # Log the response we're sending
+        logger.info(f"=== MCP Response ===")
+        logger.info(f"Response preview: {json.dumps(response, indent=2)[:1000]}")
+        logger.info(f"Content items: {len(content)}")
+        if isinstance(result, dict) and result.get("widget_url"):
+            logger.info(f"Widget URL included: {result['widget_url']}")
+        
+        return response
     except Exception as e:
         import traceback
         logger.error(f"Error executing tool {tool_name}: {str(e)}")
