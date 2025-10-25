@@ -42,9 +42,13 @@ async def view_schematic_tool(
         canvas_json["metadata"]["title"] = schematic.name
         canvas_json["metadata"]["page_size"] = schematic.page_size
         
-        # Create widget URL
+        # Create widget URL with absolute base
+        from settings import settings
+        public_base = (settings.public_base_url or "").rstrip("/")
+        
         widget_data = urllib.parse.quote(json.dumps(canvas_json))
-        widget_url = f"/static/widgets/src/schematic-widget/index.html?data={widget_data}"
+        widget_path = f"/static/widgets/src/schematic-widget/index.html?data={widget_data}"
+        widget_url = f"{public_base}{widget_path}" if public_base else widget_path
         
         component_count = len([obj for obj in canvas_json.get('objects', []) if obj.get('type') == 'component'])
         
@@ -105,8 +109,12 @@ async def view_symbol_tool(
         # TODO: Parse component.symbol_data (KiCad format) to canvas format
         # For now, return basic info
         
+        from settings import settings
+        public_base = (settings.public_base_url or "").rstrip("/")
+        
         widget_data = urllib.parse.quote(json.dumps(canvas_json))
-        widget_url = f"/static/widgets/src/symbol-widget/index.html?data={widget_data}"
+        widget_path = f"/static/widgets/src/symbol-widget/index.html?data={widget_data}"
+        widget_url = f"{public_base}{widget_path}" if public_base else widget_path
         
         return {
             "widget_url": widget_url,

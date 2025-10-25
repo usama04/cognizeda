@@ -4,7 +4,8 @@ MCP Tools — Execute structured requests from ChatGPT.
 from typing import Dict, List, Optional, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 import json
-
+import urllib.parse
+from settings import settings
 from services.kicad.schematic_service import SchematicService
 from db.ops.component_ops import ComponentOps
 
@@ -95,10 +96,13 @@ async def design_schematic_tool(
         
         kicad_sch = kicad_bytes.decode('utf-8')
         
-        # Prepare widget URL with embedded data
-        import urllib.parse
+        # Prepare widget URL with embedded data and absolute base
+        
+        public_base = (settings.public_base_url or "").rstrip("/")
+        
         widget_data = urllib.parse.quote(json.dumps(canvas_json))
-        widget_url = f"/static/widgets/src/schematic-widget/index.html?data={widget_data}"
+        widget_path = f"/static/widgets/src/schematic-widget/index.html?data={widget_data}"
+        widget_url = f"{public_base}{widget_path}" if public_base else widget_path
         
         return {
             "kicad_sch": kicad_sch,
@@ -206,10 +210,14 @@ async def design_symbol_tool(
   )
 )"""
         
-        # Prepare widget URL with embedded data
+        # Prepare widget URL with embedded data and absolute base
         import urllib.parse
+        from settings import settings
+        public_base = (settings.public_base_url or "").rstrip("/")
+        
         widget_data = urllib.parse.quote(json.dumps(canvas_json))
-        widget_url = f"/static/widgets/src/symbol-widget/index.html?data={widget_data}"
+        widget_path = f"/static/widgets/src/symbol-widget/index.html?data={widget_data}"
+        widget_url = f"{public_base}{widget_path}" if public_base else widget_path
         
         return {
             "kicad_sym": kicad_sym,

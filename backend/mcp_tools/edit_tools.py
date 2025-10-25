@@ -8,6 +8,7 @@ from db.ops.component_ops import ComponentOps
 from services.kicad.schematic_service import SchematicService
 import json
 import urllib.parse
+from settings import settings
 
 
 async def edit_schematic_tool(
@@ -60,10 +61,13 @@ async def edit_schematic_tool(
         
         await db.commit()
         
-        # Create widget URL
+        # Create widget URL with absolute base
         kicad_sch = kicad_bytes.decode('utf-8')
+        public_base = (settings.public_base_url or "").rstrip("/")
+        
         widget_data = urllib.parse.quote(json.dumps(canvas_json))
-        widget_url = f"/static/widgets/src/schematic-widget/index.html?data={widget_data}"
+        widget_path = f"/static/widgets/src/schematic-widget/index.html?data={widget_data}"
+        widget_url = f"{public_base}{widget_path}" if public_base else widget_path
         
         return {
             "schematic_id": schematic_id,
@@ -188,9 +192,12 @@ async def edit_symbol_tool(
         
         await db.commit()
         
-        # Create widget URL
+        # Create widget URL with absolute base
+        public_base = (settings.public_base_url or "").rstrip("/")
+        
         widget_data = urllib.parse.quote(json.dumps(canvas_json))
-        widget_url = f"/static/widgets/src/symbol-widget/index.html?data={widget_data}"
+        widget_path = f"/static/widgets/src/symbol-widget/index.html?data={widget_data}"
+        widget_url = f"{public_base}{widget_path}" if public_base else widget_path
         
         return {
             "component_id": component_id,
