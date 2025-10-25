@@ -1,7 +1,7 @@
 """
 Edit tools - modify existing schematics and symbols.
 """
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from db.ops.schematic_ops import SchematicOps
 from db.ops.component_ops import ComponentOps
