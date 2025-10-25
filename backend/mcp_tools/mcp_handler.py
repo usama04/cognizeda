@@ -247,6 +247,13 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
     params = body.get("params", {})
     tool_name = params.get("name")
     tool_args = params.get("arguments", {})
+    
+    # Log everything for debugging
+    logger.info(f"=== MCP Tool Call Debug ===")
+    logger.info(f"Tool name: {tool_name}")
+    logger.info(f"Arguments type: {type(tool_args).__name__}")
+    logger.info(f"Arguments raw: {str(tool_args)[:500]}")  # First 500 chars
+    logger.info(f"Full params: {json.dumps(params, indent=2)[:1000]}")  # First 1000 chars
 
     # Be lenient with argument formats: accept JSON strings as well
     if isinstance(tool_args, str):
