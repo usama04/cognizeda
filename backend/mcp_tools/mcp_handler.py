@@ -168,7 +168,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "search_components",
-                    "description": "Search component library for parts to use in circuit design",
+                    "description": "⚠️ PREREQUISITE: Call get_app_instructions first! Search component library for parts to use in circuit design.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -181,7 +181,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "create_project",
-                    "description": "Create a new project to organize circuit designs",
+                    "description": "⚠️ PREREQUISITE: Call get_app_instructions first! Create a new project to organize circuit designs.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -193,7 +193,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "list_projects",
-                    "description": "List all projects",
+                    "description": "⚠️ PREREQUISITE: Call get_app_instructions first! List all projects.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -203,7 +203,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "get_project_contents",
-                    "description": "Get all schematics and symbols in a project",
+                    "description": "⚠️ PREREQUISITE: Call get_app_instructions first! Get all schematics and symbols in a project.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -214,7 +214,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "view_schematic",
-                    "description": "View an existing schematic from database. Returns visual widget and canvas data.",
+                    "description": "⚠️ PREREQUISITE: Call get_app_instructions first! View an existing schematic from database. Returns visual widget and canvas data.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -225,7 +225,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "view_symbol",
-                    "description": "View an existing symbol from database. Returns visual widget.",
+                    "description": "⚠️ PREREQUISITE: Call get_app_instructions first! View an existing symbol from database. Returns visual widget.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -236,7 +236,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "design_schematic",
-                    "description": "Design a NEW circuit schematic and generate KiCad file. Creates a new schematic from scratch. Returns KiCad file and widget. ⚠️ Call get_design_instructions first!",
+                    "description": "⚠️ PREREQUISITE: Call get_app_instructions first! Design a NEW circuit schematic and generate KiCad file. Creates from scratch. Returns KiCad file and widget.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -248,7 +248,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "edit_schematic",
-                    "description": "Edit an EXISTING schematic by updating its canvas and regenerating KiCad file. Updates schematic in database. Returns updated KiCad file and widget.",
+                    "description": "⚠️ PREREQUISITE: Call get_app_instructions first! Edit an EXISTING schematic by updating its canvas and regenerating KiCad file. Updates database. Returns updated KiCad file and widget.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -260,7 +260,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "design_symbol",
-                    "description": "Design a NEW component symbol and generate KiCad file. Creates from scratch. Returns KiCad symbol and widget. ⚠️ Call get_design_instructions first!",
+                    "description": "⚠️ PREREQUISITE: Call get_app_instructions first! Design a NEW component symbol and generate KiCad file. Creates from scratch. Returns KiCad symbol and widget.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -273,7 +273,7 @@ def _handle_tools_list(body: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 {
                     "name": "edit_symbol",
-                    "description": "Edit an EXISTING symbol by updating its canvas and regenerating KiCad symbol. Updates component in database. Returns updated symbol and widget.",
+                    "description": "⚠️ PREREQUISITE: Call get_app_instructions first! Edit an EXISTING symbol by updating its canvas and regenerating KiCad symbol. Updates database. Returns updated symbol and widget.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
