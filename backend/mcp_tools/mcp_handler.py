@@ -35,6 +35,10 @@ async def handle_mcp_request(request: Request) -> Dict[str, Any]:
         body = await request.json()
         method = body.get("method", "")
         
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"=== MCP Method Called: {method} ===")
+        
         # Handle different MCP methods
         if method == "initialize":
             return _handle_initialize(body)
@@ -75,6 +79,10 @@ def _handle_initialize(body: Dict[str, Any]) -> Dict[str, Any]:
             "protocolVersion": "2024-11-05",
             "capabilities": {
                 "prompts": {
+                    "listChanged": False
+                },
+                "resources": {
+                    "subscribe": False,
                     "listChanged": False
                 },
                 "tools": {
