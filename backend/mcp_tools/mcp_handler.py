@@ -359,6 +359,12 @@ Use this when the user wants to start a new design project or organize related c
 
 List all available projects in the database.
 
+Returns array of projects with:
+- id: UUID string (use this exact value for get_project_contents, NOT numeric index)
+- name: Project name
+- description: Project description
+- status: Project status
+
 Use this when the user wants to see what projects exist or browse their previous work.""",
                     "inputSchema": {
                         "type": "object",
@@ -372,6 +378,14 @@ Use this when the user wants to see what projects exist or browse their previous
                     "description": """PREREQUISITE: get_app_instructions must be called first in this conversation.
 
 Get all schematics and symbols contained in a specific project.
+
+Args:
+- project_id: The UUID string from list_projects (NOT a number, use the exact UUID)
+
+Returns:
+- project: Project details
+- schematics: Array with id (UUID), name, version
+- symbols: Array of custom symbols in this project
 
 Use this to see what designs are in a project before viewing or editing them.""",
                     "inputSchema": {
