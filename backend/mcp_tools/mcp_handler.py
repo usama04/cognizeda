@@ -191,6 +191,9 @@ async def _handle_read_resource(body: Dict[str, Any]) -> Dict[str, Any]:
     """Handle resources/read request - return embedded widget HTML with inline JS/CSS."""
     import logging
     import os
+    import re
+    from urllib.parse import urlparse
+    from settings import settings
     logger = logging.getLogger(__name__)
     
     params = body.get("params", {})
@@ -230,37 +233,40 @@ async def _handle_read_resource(body: Dict[str, Any]) -> Dict[str, Any]:
                 }
             }
         
-        # Read widget HTML and inline the JS/CSS
         with open(file_path, 'r', encoding='utf-8') as f:
             html_content = f.read()
         
-        # Read associated JS and CSS files
-        widget_dir = os.path.dirname(file_path)
-        parent_dir = os.path.dirname(widget_dir)
+        public_base = (settings.public_base_url or "").rstrip("/")
+        resource_domains = []
+        widget_domain = None
         
-        js_content = ""
-        css_content = ""
+        if public_base:
+            # Rewrite asset URLs to absolute paths so the sandbox can fetch them
+            def _rewrite(match: re.Match) -> str:
+                path = match.group(1)
+                absolute_url = f"{public_base}{path}"
+                return match.group(0).replace(path, absolute_url)
+            
+            html_content = re.sub(r'src="(/static/[^"]+)"', _rewrite, html_content)
+            html_content = re.sub(r'href="(/static/[^"]+)"', _rewrite, html_content)
+            
+            parsed = urlparse(public_base)
+            if parsed.scheme and parsed.netloc:
+                widget_domain = f"{parsed.scheme}://{parsed.netloc}"
+                resource_domains.append(widget_domain)
         
-        # Find and read JS files
-        for filename in os.listdir(parent_dir):
-            if filename.endswith('.js') and 'widget' in filename:
-                js_file = os.path.join(parent_dir, filename)
-                with open(js_file, 'r', encoding='utf-8') as f:
-                    js_content += f.read()
+        # Base metadata for all widgets
+        widget_meta = {
+            "openai/widgetPrefersBorder": True,
+            "openai/widgetDescription": "Interactive schematic viewer" if "schematic" in resource_uri else "Interactive symbol viewer",
+            "openai/widgetCSP": {
+                "connect_domains": resource_domains,
+                "resource_domains": resource_domains,
+            }
+        }
         
-        # Find and read CSS files
-        for filename in os.listdir(parent_dir):
-            if filename.endswith('.css'):
-                css_file = os.path.join(parent_dir, filename)
-                with open(css_file, 'r', encoding='utf-8') as f:
-                    css_content += f.read()
-        
-        # Build self-contained HTML with inline JS/CSS
-        embedded_html = f"""
-<div id="root"></div>
-{f'<style>{css_content}</style>' if css_content else ''}
-<script type="module">{js_content}</script>
-        """.strip()
+        if widget_domain:
+            widget_meta["openai/widgetDomain"] = widget_domain
         
         return {
             "jsonrpc": "2.0",
@@ -270,16 +276,8 @@ async def _handle_read_resource(body: Dict[str, Any]) -> Dict[str, Any]:
                     {
                         "uri": resource_uri,
                         "mimeType": "text/html+skybridge",
-                        "text": embedded_html,
-                        "_meta": {
-                            "openai/widgetPrefersBorder": True,
-                            "openai/widgetDomain": "https://chatgpt.com",
-                            "openai/widgetDescription": "Interactive circuit schematic viewer with pan/zoom and component details",
-                            "openai/widgetCSP": {
-                                "connect_domains": [],
-                                "resource_domains": []
-                            }
-                        }
+                        "text": html_content,
+                        "_meta": widget_meta
                     }
                 ]
             }
@@ -407,6 +405,9 @@ Returns:
 - Canvas JSON data (needed if user wants to edit it later)
 
 Use this when user wants to see/review an existing schematic.""",
+                    "_meta": {
+                        "openai/outputTemplate": "ui://widget/schematic-viewer.html"
+                    },
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -424,6 +425,9 @@ View an existing component symbol from the database.
 Returns visual widget showing the symbol with pins and shapes.
 
 Use this when user wants to see what a component symbol looks like.""",
+                    "_meta": {
+                        "openai/outputTemplate": "ui://widget/symbol-viewer.html"
+                    },
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -449,6 +453,9 @@ Returns:
 - Canvas JSON
 
 Use this for creating brand new circuit designs.""",
+                    "_meta": {
+                        "openai/outputTemplate": "ui://widget/schematic-viewer.html"
+                    },
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -475,6 +482,9 @@ Returns:
 - Updated canvas JSON
 
 This updates the schematic in the database and regenerates the KiCad file.""",
+                    "_meta": {
+                        "openai/outputTemplate": "ui://widget/schematic-viewer.html"
+                    },
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -498,6 +508,9 @@ Returns:
 - Canvas JSON
 
 Use this for creating brand new component symbols.""",
+                    "_meta": {
+                        "openai/outputTemplate": "ui://widget/symbol-viewer.html"
+                    },
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -524,6 +537,9 @@ Returns:
 - Visual widget preview
 
 This updates the symbol in the database.""",
+                    "_meta": {
+                        "openai/outputTemplate": "ui://widget/symbol-viewer.html"
+                    },
                     "inputSchema": {
                         "type": "object",
                         "properties": {
