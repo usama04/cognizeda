@@ -643,48 +643,7 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
         structured_content = {}
         meta = {}
         
-        # Include HTML widget content inline if available
-        if isinstance(result, dict) and result.get("widget_url"):
-            # Try to read and embed the widget HTML directly
-            try:
-                widget_url = result["widget_url"]
-                # Extract path from URL
-                from urllib.parse import urlparse
-                from settings import settings
-                public_base = (settings.public_base_url or "").rstrip("/")
-                
-                if widget_url.startswith(public_base):
-                    widget_path = widget_url[len(public_base):]
-                else:
-                    widget_path = urlparse(widget_url).path
-                
-                # Read widget HTML file
-                import os
-                widget_path = widget_path.lstrip("/")
-                file_path = os.path.join(os.path.dirname(__file__), "..", widget_path.split("?")[0])
-                
-                if os.path.exists(file_path):
-                    with open(file_path, 'r', encoding='utf-8') as f:
-                        widget_html = f.read()
-                    
-                    # Embed widget as HTML content
-                    content.append({
-                        "type": "text",
-                        "text": f"```html\n{widget_html}\n```",
-                        "mimeType": "text/html"
-                    })
-            except Exception as e:
-                import logging
-                logger = logging.getLogger(__name__)
-                logger.warning(f"Could not embed widget HTML: {str(e)}")
-        
-        # Always include text summary
-        content.append({
-            "type": "text",
-            "text": result.get("summary", json.dumps(result, indent=2))
-        })
-        
-        # If widget_url exists, determine which widget template to use
+        # For tools with widgets (design/view/edit), use widget protocol
         if isinstance(result, dict) and result.get("widget_url"):
             # Determine widget type based on result structure
             is_symbol = "kicad_sym" in result or ("canvas_json" in result and "units" in result.get("canvas_json", {}))
@@ -700,6 +659,18 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
             # Add canvas_json as structured content for widget data binding
             if result.get("canvas_json"):
                 structured_content = result["canvas_json"]
+            
+            # Text content for conversation
+            content.append({
+                "type": "text",
+                "text": result.get("summary", "Circuit loaded")
+            })
+        else:
+            # For non-widget tools (search, list, etc.), return full JSON data
+            content.append({
+                "type": "text",
+                "text": json.dumps(result, indent=2)
+            })
 
         response = {
             "jsonrpc": "2.0",
