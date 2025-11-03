@@ -46,6 +46,8 @@ async def handle_mcp_request(request: Request) -> Dict[str, Any]:
             return _handle_prompts_list(body)
         elif method == "prompts/get":
             return _handle_prompt_get(body)
+        elif method == "resources/list":
+            return _handle_resources_list(body)
         elif method == "resources/read":
             return await _handle_read_resource(body)
         elif method == "tools/list":
@@ -161,8 +163,32 @@ def _handle_prompt_get(body: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _handle_resources_list(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Handle resources/list request - advertise our widget templates."""
+    return {
+        "jsonrpc": "2.0",
+        "id": body.get("id"),
+        "result": {
+            "resources": [
+                {
+                    "uri": "ui://widget/schematic-viewer.html",
+                    "name": "Schematic Viewer Widget",
+                    "description": "Interactive schematic canvas with pan/zoom",
+                    "mimeType": "text/html+skybridge"
+                },
+                {
+                    "uri": "ui://widget/symbol-viewer.html",
+                    "name": "Symbol Viewer Widget",
+                    "description": "Interactive symbol canvas with pin details",
+                    "mimeType": "text/html+skybridge"
+                }
+            ]
+        }
+    }
+
+
 async def _handle_read_resource(body: Dict[str, Any]) -> Dict[str, Any]:
-    """Handle resources/read request - return widget HTML."""
+    """Handle resources/read request - return embedded widget HTML with inline JS/CSS."""
     import logging
     import os
     logger = logging.getLogger(__name__)
@@ -173,24 +199,26 @@ async def _handle_read_resource(body: Dict[str, Any]) -> Dict[str, Any]:
     logger.info(f"Resource read request for: {resource_uri}")
     
     try:
-        # Extract path from URI (remove base URL if present)
-        from settings import settings
-        public_base = (settings.public_base_url or "").rstrip("/")
+        # Map ui:// URIs to our widget files
+        widget_map = {
+            "ui://widget/schematic-viewer.html": "static/widgets/src/schematic-widget/index.html",
+            "ui://widget/symbol-viewer.html": "static/widgets/src/symbol-widget/index.html"
+        }
         
-        if resource_uri.startswith(public_base):
-            resource_path = resource_uri[len(public_base):]
-        elif resource_uri.startswith("http"):
-            # Parse URL to get path
-            from urllib.parse import urlparse
-            resource_path = urlparse(resource_uri).path
-        else:
-            resource_path = resource_uri
+        if resource_uri not in widget_map:
+            return {
+                "jsonrpc": "2.0",
+                "id": body.get("id"),
+                "error": {
+                    "code": -32602,
+                    "message": f"Unknown resource: {resource_uri}"
+                }
+            }
         
-        # Remove leading slash and resolve to file
-        resource_path = resource_path.lstrip("/")
-        file_path = os.path.join(os.path.dirname(__file__), "..", resource_path)
+        widget_path = widget_map[resource_uri]
+        file_path = os.path.join(os.path.dirname(__file__), "..", widget_path)
         
-        logger.info(f"Reading file: {file_path}")
+        logger.info(f"Reading widget file: {file_path}")
         
         if not os.path.exists(file_path):
             return {
@@ -198,13 +226,41 @@ async def _handle_read_resource(body: Dict[str, Any]) -> Dict[str, Any]:
                 "id": body.get("id"),
                 "error": {
                     "code": -32602,
-                    "message": f"Resource not found: {resource_path}"
+                    "message": f"Widget file not found: {widget_path}"
                 }
             }
         
-        # Read and return HTML content
+        # Read widget HTML and inline the JS/CSS
         with open(file_path, 'r', encoding='utf-8') as f:
             html_content = f.read()
+        
+        # Read associated JS and CSS files
+        widget_dir = os.path.dirname(file_path)
+        parent_dir = os.path.dirname(widget_dir)
+        
+        js_content = ""
+        css_content = ""
+        
+        # Find and read JS files
+        for filename in os.listdir(parent_dir):
+            if filename.endswith('.js') and 'widget' in filename:
+                js_file = os.path.join(parent_dir, filename)
+                with open(js_file, 'r', encoding='utf-8') as f:
+                    js_content += f.read()
+        
+        # Find and read CSS files
+        for filename in os.listdir(parent_dir):
+            if filename.endswith('.css'):
+                css_file = os.path.join(parent_dir, filename)
+                with open(css_file, 'r', encoding='utf-8') as f:
+                    css_content += f.read()
+        
+        # Build self-contained HTML with inline JS/CSS
+        embedded_html = f"""
+<div id="root"></div>
+{f'<style>{css_content}</style>' if css_content else ''}
+<script type="module">{js_content}</script>
+        """.strip()
         
         return {
             "jsonrpc": "2.0",
@@ -214,7 +270,16 @@ async def _handle_read_resource(body: Dict[str, Any]) -> Dict[str, Any]:
                     {
                         "uri": resource_uri,
                         "mimeType": "text/html+skybridge",
-                        "text": html_content
+                        "text": embedded_html,
+                        "_meta": {
+                            "openai/widgetPrefersBorder": True,
+                            "openai/widgetDomain": "https://chatgpt.com",
+                            "openai/widgetDescription": "Interactive circuit schematic viewer with pan/zoom and component details",
+                            "openai/widgetCSP": {
+                                "connect_domains": [],
+                                "resource_domains": []
+                            }
+                        }
                     }
                 ]
             }
@@ -564,20 +629,59 @@ async def _handle_tool_call(body: Dict[str, Any]) -> Dict[str, Any]:
         structured_content = {}
         meta = {}
         
-        # Always include text content
+        # Include HTML widget content inline if available
+        if isinstance(result, dict) and result.get("widget_url"):
+            # Try to read and embed the widget HTML directly
+            try:
+                widget_url = result["widget_url"]
+                # Extract path from URL
+                from urllib.parse import urlparse
+                from settings import settings
+                public_base = (settings.public_base_url or "").rstrip("/")
+                
+                if widget_url.startswith(public_base):
+                    widget_path = widget_url[len(public_base):]
+                else:
+                    widget_path = urlparse(widget_url).path
+                
+                # Read widget HTML file
+                import os
+                widget_path = widget_path.lstrip("/")
+                file_path = os.path.join(os.path.dirname(__file__), "..", widget_path.split("?")[0])
+                
+                if os.path.exists(file_path):
+                    with open(file_path, 'r', encoding='utf-8') as f:
+                        widget_html = f.read()
+                    
+                    # Embed widget as HTML content
+                    content.append({
+                        "type": "text",
+                        "text": f"```html\n{widget_html}\n```",
+                        "mimeType": "text/html"
+                    })
+            except Exception as e:
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.warning(f"Could not embed widget HTML: {str(e)}")
+        
+        # Always include text summary
         content.append({
             "type": "text",
             "text": result.get("summary", json.dumps(result, indent=2))
         })
         
-        # If widget_url exists, add outputTemplate metadata
+        # If widget_url exists, determine which widget template to use
         if isinstance(result, dict) and result.get("widget_url"):
-            widget_url = result["widget_url"]
+            # Determine widget type based on result structure
+            is_symbol = "kicad_sym" in result or ("canvas_json" in result and "units" in result.get("canvas_json", {}))
+            
+            # Use ui:// scheme for widget URIs (OpenAI Apps SDK requirement)
+            widget_uri = "ui://widget/symbol-viewer.html" if is_symbol else "ui://widget/schematic-viewer.html"
             
             # Add outputTemplate to _meta for widget rendering
-            meta["openai/outputTemplate"] = {
-                "resourceURI": widget_url
-            }
+            meta["openai/outputTemplate"] = widget_uri
+            meta["openai/toolInvocation/invoking"] = "Loading circuit..."
+            meta["openai/toolInvocation/invoked"] = "Circuit loaded"
             
             # Add canvas_json as structured content for widget data binding
             if result.get("canvas_json"):
