@@ -178,3 +178,6 @@ backendprime_credentials.csv
 google-auth.json
 
 node_modules/
+
+ScholarMCP/
+openai-apps-sdk-examples/

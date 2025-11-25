@@ -3,6 +3,7 @@
 # ===== Variables (override via env or CLI) =====
 BACKEND_DIR            ?= backend
 FRONTEND_DIR           ?= frontend
+MCPAPP_DIR             ?= mcpapp
 
 BACKEND_IMAGE          ?= cognizeda-backend:alpine-3.11.4
 BACKEND_CONTAINER      ?= cognizeda-backend
@@ -14,6 +15,11 @@ FRONTEND_CONTAINER     ?= cognizeda-frontend
 FRONTEND_HOST_PORT     ?= 8080
 FRONTEND_CONTAINER_PORT?= 80
 
+MCPAPP_IMAGE           ?= cognizeda-mcp:python
+MCPAPP_CONTAINER       ?= cognizeda-mcp
+MCPAPP_HOST_PORT       ?= 8000
+MCPAPP_CONTAINER_PORT  ?= 8000
+
 # Public backend URL used by the frontend at build-time
 BACKEND_SERVICE_URL   ?= localhost/cognizedaapi
 API_BASE_PATH         ?= https://$(BACKEND_SERVICE_URL)/api/v1
@@ -22,6 +28,7 @@ API_BASE_PATH         ?= https://$(BACKEND_SERVICE_URL)/api/v1
 # Resolve absolute paths and provide a safe directory runner
 BACKEND_PATH := $(abspath $(BACKEND_DIR))
 FRONTEND_PATH := $(abspath $(FRONTEND_DIR))
+MCPAPP_PATH := $(abspath $(MCPAPP_DIR))
 
 define run_in_dir
 @if [ "$(CURDIR)" = "$(abspath $(1))" ]; then \
@@ -59,12 +66,19 @@ help:
 	@echo "  make frontend-stop          Stop/remove frontend container"
 	@echo "  make frontend-logs          Tail frontend logs"
 	@echo ""
+	@echo "MCP App:"
+	@echo "  make mcpapp-build          Build MCP server Docker image"
+	@echo "  make mcpapp-deploy         Run MCP server container (port $(MCPAPP_HOST_PORT):$(MCPAPP_CONTAINER_PORT))"
+	@echo "  make mcpapp-redeploy       Rebuild + restart MCP server container"
+	@echo "  make mcpapp-stop           Stop/remove MCP server container"
+	@echo "  make mcpapp-logs           Tail MCP server logs"
+	@echo ""
 	@echo "Combined:"
 	@echo "  make install-all            Install backend + frontend deps locally"
-	@echo "  make build                  Build backend + frontend images"
-	@echo "  make deploy                 Run backend + frontend containers"
-	@echo "  make redeploy               Rebuild + restart both containers"
-	@echo "  make stop                   Stop/remove both containers"
+	@echo "  make build                  Build backend + frontend + MCP images"
+	@echo "  make deploy                 Run backend + frontend + MCP containers"
+	@echo "  make redeploy               Rebuild + restart all containers"
+	@echo "  make stop                   Stop/remove backend + frontend + MCP containers"
 	@echo "  make prune-images           Prune dangling Docker images"
 
 
@@ -149,19 +163,39 @@ frontend-logs:
 	docker logs -f $(FRONTEND_CONTAINER)
 
 
+# ===== MCP App (docker) =====
+.PHONY: mcpapp-build mcpapp-deploy mcpapp-redeploy mcpapp-stop mcpapp-logs
+mcpapp-build:
+	docker build -t $(MCPAPP_IMAGE) $(MCPAPP_DIR)
+
+mcpapp-deploy:
+	-docker rm -f $(MCPAPP_CONTAINER) >/dev/null 2>&1 || true
+	docker run -d --name $(MCPAPP_CONTAINER) -p $(MCPAPP_HOST_PORT):$(MCPAPP_CONTAINER_PORT) $(MCPAPP_IMAGE)
+
+mcpapp-redeploy: mcpapp-build
+	-docker rm -f $(MCPAPP_CONTAINER) >/dev/null 2>&1 || true
+	docker run -d --name $(MCPAPP_CONTAINER) -p $(MCPAPP_HOST_PORT):$(MCPAPP_CONTAINER_PORT) $(MCPAPP_IMAGE)
+	$(MAKE) prune-images
+
+mcpapp-stop:
+	docker rm -f $(MCPAPP_CONTAINER) || true
+
+mcpapp-logs:
+	docker logs -f $(MCPAPP_CONTAINER)
+
+
 # ===== Combined =====
 .PHONY: install-all build deploy redeploy stop prune-images
 install-all: backend-install frontend-install
 
-build: backend-build frontend-build
+build: backend-build frontend-build mcpapp-build
 
-deploy: backend-deploy frontend-deploy
+deploy: backend-deploy frontend-deploy mcpapp-deploy
 
-redeploy: backend-redeploy frontend-redeploy
+redeploy: backend-redeploy frontend-redeploy mcpapp-redeploy
 
-stop: backend-stop frontend-stop
+stop: backend-stop frontend-stop mcpapp-stop
 
 prune-images:
 	docker image prune -f
-
 
