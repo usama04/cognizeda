@@ -3,21 +3,24 @@
 FROM python:3.11-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    UV_PROJECT_ENV=.venv
 
 WORKDIR /app
 
-# Install project dependencies
-RUN pip install --upgrade pip
+# Install uv
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir uv
 
-# Copy only files needed for dependency resolution first
-COPY pyproject.toml README.md ./
-COPY mcpapp ./mcpapp
+# Copy project metadata and install deps
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev
 
-RUN pip install --no-cache-dir .
+# Copy the application source
+COPY . .
 
 EXPOSE 8000
 
 ENV COGNIZEDA_CONFIG=/app/config.yaml
 
-CMD ["python", "-m", "mcpapp.main"]
+CMD ["uv", "run", "python", "-m", "main"]

@@ -27,8 +27,8 @@ async def run_blocking(func, /, *args, **kwargs):
 
 
 def serialize_model(model) -> Dict[str, Any]:
-    """Serialize a Pydantic model (v2) into a plain dict."""
-    return model.model_dump()
+    """Serialize a Pydantic model (v2) into a JSON-ready dict."""
+    return model.model_dump(mode="json")
 
 
 def serialize_model_list(models: Sequence) -> Sequence[Dict[str, Any]]:

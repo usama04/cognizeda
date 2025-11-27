@@ -26,19 +26,7 @@ from app.tools.schemas import (
 )
 
 BRAND = "CognizEDA"
-OUTPUT_TEMPLATE_URI = "ui://cognizeda/json-viewer"
 NOAUTH_SECURITY: List[Dict[str, Any]] = [{"type": "noauth"}]
-WIDGET_META_BASE = {
-    "openai/outputTemplate": OUTPUT_TEMPLATE_URI,
-    "openai/widgetAccessible": False,
-    "openai/widgetDescription": "Renders CognizEDA tool data as formatted JSON.",
-    "openai/widgetCSP": {
-        "default-src": ["'self'"],
-        "style-src": ["'self'", "'unsafe-inline'"],
-        "img-src": ["'self'", "data:"],
-        "script-src": ["'self'", "'unsafe-inline'"],
-    },
-}
 
 
 def _meta(
@@ -48,16 +36,13 @@ def _meta(
     keywords: List[str],
     usage_hints: str | None = None,
 ) -> Dict[str, Any]:
-    data = deepcopy(WIDGET_META_BASE)
-    data.update(
-        {
-            "securitySchemes": NOAUTH_SECURITY,
-            "openai/toolInvocation/invoking": invoking,
-            "openai/toolInvocation/invoked": invoked,
-            "openai/discoveryKeywords": keywords,
-            "openai/brandAttribution": BRAND,
-        }
-    )
+    data = {
+        "securitySchemes": NOAUTH_SECURITY,
+        "openai/toolInvocation/invoking": invoking,
+        "openai/toolInvocation/invoked": invoked,
+        "openai/discoveryKeywords": keywords,
+        "openai/brandAttribution": BRAND,
+    }
     if usage_hints:
         data["openai/usageHints"] = usage_hints
     return data

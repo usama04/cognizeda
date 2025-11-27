@@ -10,7 +10,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from typing_extensions import Literal
 
-from mcpapp.settings import settings
+from settings import settings
 
 JSONDict = Dict[str, Any]
 
@@ -362,7 +362,6 @@ class EDAClient:
             base_url=api_base,
             timeout=timeout or backend_settings.timeout,
             headers={"Accept": "application/json"},
-            proxies=settings.proxy.proxies,
         )
         self._owns_client = client is None
 

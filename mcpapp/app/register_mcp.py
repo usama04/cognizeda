@@ -12,8 +12,11 @@ from app.tools import tools
 # Import prompts to register them
 from app.prompts import prompts
 
-# Import widget resources to register them
-from app.resources import widgets
+# Widgets/resources are optional; guard the import until they exist.
+try:  # pragma: no cover - optional
+    from app.resources import widgets  # type: ignore
+except ImportError:
+    widgets = None  # Explicitly document absence for tooling
 
 # External MCP bridge registration - DEACTIVATED
 # Commenting out to use internal widgets only due to unresolved proxy issues
