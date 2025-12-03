@@ -1,11 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useWidgetProps } from "../use-widget-props";
 import { useTheme, useMaxHeight, useDisplayMode } from "../use-openai-global";
 import { useRequestFullscreen } from "../use-widget-state";
 import type { SchematicViewerProps, GridConfig } from "../types";
 import { GridUnits } from "../types";
-import { SchematicCanvas } from "./SchematicCanvas";
+import { SchematicCanvas, type CanvasMode } from "./SchematicCanvas";
 import "../index.css";
 
 /**
@@ -16,6 +16,7 @@ import "../index.css";
  * - Pan and zoom controls
  * - Component, wire, and net label visualization
  * - Grid display
+ * - Toolbar with tools
  */
 
 // Default grid configuration
@@ -46,63 +47,35 @@ const defaultProps: SchematicViewerProps = {
     updated_at: new Date().toISOString(),
     cached_data: null,
   },
-  objects: [
-    // Demo resistor
-    {
-      id: "comp_1",
-      type: "component",
-      x: 300,
-      y: 200,
-      width: 40,
-      height: 20,
-      rotation: 0,
-      reference: "R1",
-      value: "10k",
-      componentData: {
-        name: "Resistor",
-        reference_prefix: "R",
-        component_type: "resistor",
-      },
-    },
-    // Demo capacitor
-    {
-      id: "comp_2",
-      type: "component",
-      x: 500,
-      y: 200,
-      width: 30,
-      height: 30,
-      rotation: 0,
-      reference: "C1",
-      value: "100nF",
-      componentData: {
-        name: "Capacitor",
-        reference_prefix: "C",
-        component_type: "capacitor",
-      },
-    },
-    // Demo wire
-    {
-      id: "wire_1",
-      type: "wire",
-      x: 340,
-      y: 200,
-      points: [
-        { x: 340, y: 200 },
-        { x: 470, y: 200 },
-      ],
-    },
-    // Demo net label
-    {
-      id: "label_1",
-      type: "net_label",
-      x: 400,
-      y: 180,
-      text: "VCC",
-      netName: "VCC",
-    },
-  ],
+  objects: [],
   gridConfig: defaultGridConfig,
+};
+
+// Tool button component
+const ToolButton: React.FC<{
+  icon: string;
+  label: string;
+  isActive?: boolean;
+  onClick: () => void;
+  theme: "light" | "dark";
+}> = ({ icon, label, isActive, onClick, theme }) => {
+  const activeClass = isActive
+    ? theme === "dark"
+      ? "bg-blue-600 text-white"
+      : "bg-blue-500 text-white"
+    : theme === "dark"
+    ? "hover:bg-gray-700 text-gray-300"
+    : "hover:bg-gray-200 text-gray-700";
+
+  return (
+    <button
+      onClick={onClick}
+      className={`p-1.5 rounded text-xs transition-colors ${activeClass}`}
+      title={label}
+    >
+      {icon}
+    </button>
+  );
 };
 
 function App() {
@@ -112,29 +85,31 @@ function App() {
   const displayMode = useDisplayMode();
   const requestFullscreen = useRequestFullscreen();
 
-  const { schematic, objects, gridConfig, project } = props;
+  const { schematic, objects, gridConfig: initialGridConfig, project } = props;
 
-  // Debug: Log received objects to understand the data structure
-  React.useEffect(() => {
-    console.log("[SchematicViewer] Received objects:", JSON.stringify(objects, null, 2));
-    objects.forEach((obj, idx) => {
-      if (obj.type === "component") {
-        const compData = obj.componentData as Record<string, unknown> | undefined;
-        console.log(`[SchematicViewer] Component ${idx}:`, {
-          id: obj.id,
-          reference: obj.reference,
-          componentId: obj.componentId,
-          hasComponentData: !!compData,
-          symbolDataType: compData?.symbol_data ? typeof compData.symbol_data : "undefined",
-          symbolDataLength: typeof compData?.symbol_data === "string" ? compData.symbol_data.length : "N/A",
-        });
-      }
-    });
-  }, [objects]);
+  // Local state for controls
+  const [mode, setMode] = useState<CanvasMode>("pan");
+  const [zoom, setZoom] = useState(1);
+  const [gridConfig, setGridConfig] = useState<GridConfig>(initialGridConfig || defaultGridConfig);
 
   // Calculate canvas dimensions based on display mode
-  const canvasHeight = displayMode === "fullscreen" ? window.innerHeight - 60 : Math.min(maxHeight - 60, 500);
-  const canvasWidth = displayMode === "fullscreen" ? window.innerWidth : "100%";
+  const canvasHeight = displayMode === "fullscreen" ? window.innerHeight - 100 : Math.min(maxHeight - 100, 500);
+
+  const toggleGrid = () => {
+    setGridConfig((prev) => ({ ...prev, visible: !prev.visible }));
+  };
+
+  const toggleSnap = () => {
+    setGridConfig((prev) => ({ ...prev, snap: !prev.snap }));
+  };
+
+  const handleZoomIn = () => {
+    setZoom((prev) => Math.min(prev * 1.2, 5));
+  };
+
+  const handleZoomOut = () => {
+    setZoom((prev) => Math.max(prev / 1.2, 0.1));
+  };
 
   return (
     <div
@@ -181,16 +156,123 @@ function App() {
         </div>
       </div>
 
+      {/* Toolbar */}
+      <div
+        className={`flex items-center gap-2 px-2 py-1.5 border-b ${
+          theme === "dark" ? "border-gray-700 bg-gray-800" : "border-gray-200 bg-gray-50"
+        }`}
+      >
+        {/* Tool Selection */}
+        <div className={`flex items-center gap-1 p-0.5 rounded ${
+          theme === "dark" ? "bg-gray-700" : "bg-gray-100"
+        }`}>
+          <ToolButton
+            icon="🖱️"
+            label="Select (S)"
+            isActive={mode === "select"}
+            onClick={() => setMode("select")}
+            theme={theme}
+          />
+          <ToolButton
+            icon="✋"
+            label="Pan (Space)"
+            isActive={mode === "pan"}
+            onClick={() => setMode("pan")}
+            theme={theme}
+          />
+          <ToolButton
+            icon="🔌"
+            label="Wire (W)"
+            isActive={mode === "wire"}
+            onClick={() => setMode("wire")}
+            theme={theme}
+          />
+          <ToolButton
+            icon="T"
+            label="Text"
+            isActive={mode === "text"}
+            onClick={() => setMode("text")}
+            theme={theme}
+          />
+          <ToolButton
+            icon="🏷️"
+            label="Net Label"
+            isActive={mode === "net_label"}
+            onClick={() => setMode("net_label")}
+            theme={theme}
+          />
+          <ToolButton
+            icon="📏"
+            label="Measure"
+            isActive={mode === "measure"}
+            onClick={() => setMode("measure")}
+            theme={theme}
+          />
+        </div>
+
+        <div className="flex-1" />
+
+        {/* Zoom Controls */}
+        <div className={`flex items-center gap-1 p-0.5 rounded ${
+          theme === "dark" ? "bg-gray-700" : "bg-gray-100"
+        }`}>
+          <ToolButton icon="−" label="Zoom Out" onClick={handleZoomOut} theme={theme} />
+          <span className={`px-2 text-xs min-w-[50px] text-center ${
+            theme === "dark" ? "text-gray-300" : "text-gray-600"
+          }`}>
+            {Math.round(zoom * 100)}%
+          </span>
+          <ToolButton icon="+" label="Zoom In" onClick={handleZoomIn} theme={theme} />
+        </div>
+
+        {/* Grid Controls */}
+        <div className={`flex items-center gap-1 p-0.5 rounded ${
+          theme === "dark" ? "bg-gray-700" : "bg-gray-100"
+        }`}>
+          <ToolButton
+            icon="⊞"
+            label={`Grid: ${gridConfig.visible ? "On" : "Off"}`}
+            isActive={gridConfig.visible}
+            onClick={toggleGrid}
+            theme={theme}
+          />
+          <ToolButton
+            icon="🧲"
+            label={`Snap: ${gridConfig.snap ? "On" : "Off"}`}
+            isActive={gridConfig.snap}
+            onClick={toggleSnap}
+            theme={theme}
+          />
+          <span className={`px-2 text-xs ${
+            theme === "dark" ? "text-gray-400" : "text-gray-500"
+          }`}>
+            {gridConfig.units === GridUnits.METRIC ? "mm" : "in"}
+          </span>
+        </div>
+      </div>
+
       {/* Canvas */}
       <div className="flex-1 relative overflow-hidden">
         <SchematicCanvas
-          width={typeof canvasWidth === "number" ? canvasWidth : undefined}
           height={canvasHeight}
           objects={objects}
-          gridConfig={gridConfig || defaultGridConfig}
+          gridConfig={gridConfig}
           pageSize={schematic.page_size || "A4"}
           orientation={schematic.orientation || "landscape"}
           theme={theme}
+          mode={mode}
+          zoom={zoom}
+          showTitleBlock={true}
+          titleBlockInfo={{
+            sheetNumber: schematic.sheet_number || 1,
+            totalSheets: 1,
+            fileName: `${schematic.name}.kicad_sch`,
+            title: schematic.name || "Schematic",
+            size: schematic.page_size || "A4",
+            date: new Date(schematic.created_at || Date.now()).toISOString().split('T')[0],
+            revision: `v${schematic.version || 1}`,
+          }}
+          onZoomChange={setZoom}
         />
       </div>
 
@@ -201,7 +283,7 @@ function App() {
         }`}
       >
         <span>CognizEDA Schematic Viewer</span>
-        <span>Scroll to zoom • Drag to pan</span>
+        <span>Scroll to zoom • Drag to pan • Right-click for context menu</span>
       </div>
     </div>
   );
