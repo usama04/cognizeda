@@ -4,12 +4,20 @@ from typing import Any, Dict
 
 
 def _object_schema(properties: Dict[str, Any], *, required=None, additional=True) -> Dict[str, Any]:
-    return {
+    """Build a JSON Schema object.
+
+    NOTE: ChatGPT Apps SDK doesn't support empty required arrays.
+    Only include 'required' field if there are actually required fields.
+    """
+    schema: Dict[str, Any] = {
         "type": "object",
         "properties": properties,
-        "required": required or [],
         "additionalProperties": additional,
     }
+    # Only add 'required' if there are actually required fields
+    if required:
+        schema["required"] = required
+    return schema
 
 
 # ============================================================================
@@ -230,16 +238,16 @@ SYMBOL_DOWNLOAD_SCHEMA: Dict[str, Any] = _object_schema(
 COMPONENT_SEARCH_SCHEMA: Dict[str, Any] = _object_schema(
     {
         "query": {
-            "type": ["string", "null"],
-            "description": "Full text search term",
+            "type": "string",
+            "description": "Full text search term (optional)",
         },
         "library_name": {
-            "type": ["string", "null"],
-            "description": "Limit to a single component library",
+            "type": "string",
+            "description": "Limit to a single component library (optional)",
         },
         "component_type": {
-            "type": ["string", "null"],
-            "description": "Component type filter (e.g., resistor, IC)",
+            "type": "string",
+            "description": "Component type filter (e.g., resistor, IC) (optional)",
         },
         "tags": {
             "type": "array",
@@ -252,8 +260,8 @@ COMPONENT_SEARCH_SCHEMA: Dict[str, Any] = _object_schema(
             "default": True,
         },
         "is_verified": {
-            "type": ["boolean", "null"],
-            "description": "Filter by verification state",
+            "type": "boolean",
+            "description": "Filter by verification state (optional)",
         },
         "limit": {
             "type": "integer",

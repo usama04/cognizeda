@@ -26,7 +26,6 @@ from app.tools.schemas import (
 )
 
 BRAND = "CognizEDA"
-NOAUTH_SECURITY: List[Dict[str, Any]] = [{"type": "noauth"}]
 
 
 def _meta(
@@ -35,9 +34,15 @@ def _meta(
     invoked: str,
     keywords: List[str],
     usage_hints: str | None = None,
+    output_template: str | None = None,
+    widget_accessible: bool = False,
 ) -> Dict[str, Any]:
-    data = {
-        "securitySchemes": NOAUTH_SECURITY,
+    """Build _meta dict for MCP tools.
+
+    NOTE: securitySchemes is NOT part of _meta - it's a separate Tool field.
+    _meta contains only OpenAI-specific metadata for ChatGPT Apps SDK.
+    """
+    data: Dict[str, Any] = {
         "openai/toolInvocation/invoking": invoking,
         "openai/toolInvocation/invoked": invoked,
         "openai/discoveryKeywords": keywords,
@@ -45,7 +50,17 @@ def _meta(
     }
     if usage_hints:
         data["openai/usageHints"] = usage_hints
+    if output_template:
+        data["openai/outputTemplate"] = output_template
+        data["openai/resultCanProduceWidget"] = True
+    if widget_accessible:
+        data["openai/widgetAccessible"] = True
     return data
+
+
+# Widget URIs for tools that produce visual output
+SCHEMATIC_VIEWER_URI = "ui://cognizeda/schematic-viewer.html"
+COMPONENT_SEARCH_URI = "ui://cognizeda/component-search.html"
 
 
 def _read_only_annotations() -> dict:
@@ -75,7 +90,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Create Project",
             description="Use this when you need to create a fresh CognizEDA project workspace with optional metadata.",
             inputSchema=deepcopy(PROJECT_CREATE_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Creating a CognizEDA project",
                 invoked="Project created",
@@ -89,7 +103,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="List Projects",
             description="Use this when you need a paginated list of CognizEDA projects filtered by status.",
             inputSchema=deepcopy(PROJECT_LIST_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Listing CognizEDA projects",
                 invoked="Returned project summaries",
@@ -102,7 +115,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Get Project",
             description="Use this when you need the metadata for a single CognizEDA project by ID.",
             inputSchema=deepcopy(PROJECT_ID_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Fetching project",
                 invoked="Returned project",
@@ -115,7 +127,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Get Project (Full)",
             description="Use this when you need a project plus its related schematics and PCB summaries.",
             inputSchema=deepcopy(PROJECT_ID_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Fetching project relationships",
                 invoked="Returned project with relationships",
@@ -128,7 +139,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Update Project",
             description="Use this when you need to rename a project or update its description, metadata, or status.",
             inputSchema=deepcopy(PROJECT_UPDATE_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Updating project",
                 invoked="Project updated",
@@ -141,7 +151,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Delete Project",
             description="Use this when you need to deactivate a project that should no longer appear in listings.",
             inputSchema=deepcopy(PROJECT_ID_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Deleting project",
                 invoked="Project deleted",
@@ -157,7 +166,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Create Schematic",
             description="Use this when you need to add a schematic sheet to an existing project with page settings.",
             inputSchema=deepcopy(SCHEMATIC_CREATE_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Creating schematic",
                 invoked="Schematic created",
@@ -170,7 +178,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="List Project Schematics",
             description="Use this when you need every schematic associated with a project ID.",
             inputSchema=deepcopy(SCHEMATIC_LIST_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Listing schematics",
                 invoked="Returned schematics",
@@ -181,13 +188,14 @@ def get_tool_definitions() -> List[types.Tool]:
         types.Tool(
             name="get_schematic",
             title="Get Schematic",
-            description="Use this when you need a schematic's metadata and cached canvas data.",
+            description="Use this when you need a schematic's metadata and cached canvas data. Returns an interactive schematic viewer.",
             inputSchema=deepcopy(SCHEMATIC_ID_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Fetching schematic",
                 invoked="Returned schematic",
-                keywords=["schematic", "detail"],
+                keywords=["schematic", "detail", "view", "display"],
+                output_template=SCHEMATIC_VIEWER_URI,
+                widget_accessible=True,
             ),
             annotations=_read_only_annotations(),
         ),
@@ -196,7 +204,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Update Schematic",
             description="Use this when you need to rename a schematic or adjust sheet metadata.",
             inputSchema=deepcopy(SCHEMATIC_UPDATE_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Updating schematic",
                 invoked="Schematic updated",
@@ -209,7 +216,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Delete Schematic",
             description="Use this when you need to remove a schematic (and children) from a project.",
             inputSchema=deepcopy(SCHEMATIC_ID_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Deleting schematic",
                 invoked="Schematic deleted",
@@ -220,13 +226,14 @@ def get_tool_definitions() -> List[types.Tool]:
         types.Tool(
             name="get_schematic_hierarchy",
             title="Get Schematic Hierarchy",
-            description="Use this when you need the sheet hierarchy rooted at a given schematic ID.",
+            description="Use this when you need the sheet hierarchy rooted at a given schematic ID. Returns an interactive schematic viewer.",
             inputSchema=deepcopy(SCHEMATIC_ID_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Fetching schematic hierarchy",
                 invoked="Returned hierarchy",
-                keywords=["schematic", "hierarchy"],
+                keywords=["schematic", "hierarchy", "view"],
+                output_template=SCHEMATIC_VIEWER_URI,
+                widget_accessible=True,
             ),
             annotations=_read_only_annotations(),
         ),
@@ -235,7 +242,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Sync Canvas to KiCad",
             description="Use this when you need to persist canvas edits by generating a new KiCad schematic file.",
             inputSchema=deepcopy(SCHEMATIC_CANVAS_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Syncing canvas to KiCad",
                 invoked="Canvas synced to KiCad",
@@ -249,7 +255,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Download Schematic",
             description="Use this when you need a presigned URL and filename for downloading a schematic.",
             inputSchema=deepcopy(SCHEMATIC_DOWNLOAD_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Preparing schematic download",
                 invoked="Returned download link",
@@ -265,7 +270,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Generate Symbol",
             description="Use this when you need to turn canvas geometry into a KiCad symbol string.",
             inputSchema=deepcopy(SYMBOL_GENERATE_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Generating symbol",
                 invoked="Symbol generated",
@@ -278,7 +282,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Download Symbol",
             description="Use this when you need the KiCad symbol content tied to a particular component.",
             inputSchema=deepcopy(SYMBOL_DOWNLOAD_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Preparing symbol download",
                 invoked="Returned symbol payload",
@@ -292,13 +295,14 @@ def get_tool_definitions() -> List[types.Tool]:
         types.Tool(
             name="component_search",
             title="Search Components",
-            description="Use this when you need to search CognizEDA component libraries with filters.",
+            description="Use this when you need to search CognizEDA component libraries with filters. Returns an interactive component browser.",
             inputSchema=deepcopy(COMPONENT_SEARCH_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Searching components",
                 invoked="Returned components",
-                keywords=["component", "search", "library"],
+                keywords=["component", "search", "library", "find", "browse"],
+                output_template=COMPONENT_SEARCH_URI,
+                widget_accessible=True,
             ),
             annotations=_read_only_annotations(),
         ),
@@ -307,11 +311,10 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Component Suggestions",
             description="Use this when you need auto-complete style component suggestions for a text prefix.",
             inputSchema=deepcopy(COMPONENT_SUGGEST_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Fetching component suggestions",
                 invoked="Returned suggestions",
-                keywords=["component", "suggestions"],
+                keywords=["component", "suggestions", "autocomplete"],
             ),
             annotations=_read_only_annotations(),
         ),
@@ -320,7 +323,6 @@ def get_tool_definitions() -> List[types.Tool]:
             title="Download Component Symbol",
             description="Use this when you need the KiCad symbol payload for a specific component.",
             inputSchema=deepcopy(COMPONENT_DOWNLOAD_SCHEMA),
-            securitySchemes=NOAUTH_SECURITY,
             _meta=_meta(
                 invoking="Preparing component download",
                 invoked="Returned component payload",

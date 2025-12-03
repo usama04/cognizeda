@@ -480,8 +480,9 @@ function parsePin(expr: any[]): SymbolPin | null {
 }
 
 // Main parser function
-export function parseKiCadSymbol(symbolData: string): ParsedSymbol | null {
-  if (!symbolData || symbolData.trim() === '') {
+export function parseKiCadSymbol(symbolData: string | unknown): ParsedSymbol | null {
+  // Ensure symbolData is a non-empty string
+  if (!symbolData || typeof symbolData !== 'string' || symbolData.trim() === '') {
     return null;
   }
   

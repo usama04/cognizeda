@@ -23,11 +23,11 @@ interface ComponentSymbolProps {
 
 // Helper function to get pin positions for a component
 const getComponentPins = async (component: ComponentResponse, x: number, y: number, rotation: number = 0): Promise<PinConnection[]> => {
-  // Use the KiCad parser to get pins
-  if (component.symbol_data && component.symbol_data.trim() !== '') {
+  // Use the KiCad parser to get pins - ensure symbol_data is a non-empty string
+  if (component.symbol_data && typeof component.symbol_data === 'string' && component.symbol_data.trim() !== '') {
     return await getKiCadSymbolPins(component, x, y, rotation);
   }
-  
+
   // Return empty array if no symbol data
   return [];
 };
@@ -51,8 +51,8 @@ export const ComponentSymbol: React.FC<ComponentSymbolProps> = ({
   const scaleX = mirror === 'horizontal' ? -scale : scale;
   const scaleY = mirror === 'vertical' ? -scale : scale;
   
-  // Try to parse symbol data if available
-  if (component.symbol_data && component.symbol_data.trim() !== '' && component.symbol_data !== '{}') {
+  // Try to parse symbol data if available - ensure it's a non-empty string
+  if (component.symbol_data && typeof component.symbol_data === 'string' && component.symbol_data.trim() !== '' && component.symbol_data !== '{}') {
     // Check if it's KiCad format (starts with parentheses)
     if (component.symbol_data.trim().startsWith('(')) {
       // For extended symbols, always use KiCadSymbolRenderer (it will resolve the parent)

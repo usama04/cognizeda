@@ -21,8 +21,8 @@ MCPAPP_HOST_PORT       ?= 8000
 MCPAPP_CONTAINER_PORT  ?= 8000
 
 # Public backend URL used by the frontend at build-time
-BACKEND_SERVICE_URL   ?= localhost/cognizedaapi
-API_BASE_PATH         ?= https://$(BACKEND_SERVICE_URL)/api/v1
+BACKEND_SERVICE_URL   ?= localhost:5050
+API_BASE_PATH         ?= http://$(BACKEND_SERVICE_URL)/api/v1
 
 
 # Resolve absolute paths and provide a safe directory runner

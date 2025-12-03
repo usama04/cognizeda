@@ -177,8 +177,9 @@ function findProperty(expr: any[], prop: string): any {
   return null;
 }
 
-export function parseKiCadSymbol(symbolData: string): ParsedSymbol | null {
-  if (!symbolData || symbolData.trim() === '') {
+export function parseKiCadSymbol(symbolData: string | unknown): ParsedSymbol | null {
+  // Ensure symbolData is a non-empty string
+  if (!symbolData || typeof symbolData !== 'string' || symbolData.trim() === '') {
     return null;
   }
   

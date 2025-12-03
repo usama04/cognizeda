@@ -334,7 +334,7 @@ class SchematicService(BaseKiCadService):
             extended_symbols_needing_parents = []
             
             for comp in components:
-                comp_data = comp.get("componentData", {})
+                comp_data = comp.get("componentData") or {}
                 lib_name = comp_data.get("library_name", "Unknown")
                 symbol_name = comp_data.get("symbol_name", comp_data.get("name", "Unknown"))
                 lib_id = f"{lib_name}:{symbol_name}"
@@ -400,7 +400,7 @@ class SchematicService(BaseKiCadService):
             pixel_to_mm = 0.254
 
             for comp in components:
-                comp_data = comp.get("componentData", {})
+                comp_data = comp.get("componentData") or {}
                 lib_name = comp_data.get("library_name", "Unknown")
                 symbol_name = comp_data.get("symbol_name", comp_data.get("name", "Unknown"))
                 lib_id = f"{lib_name}:{symbol_name}"
@@ -441,11 +441,11 @@ class SchematicService(BaseKiCadService):
                 
                 for comp in components:
                     comp_pos = { "x": comp.get("x", 0), "y": comp.get("y", 0) }
-                    pins = comp.get("componentData", {}).get("pins", [])
+                    pins = (comp.get("componentData") or {}).get("pins", [])
                     
                     for pin in pins:
                         # Pin position is relative to symbol origin, convert to absolute
-                        pin_pos = pin.get("position", {})
+                        pin_pos = pin.get("position") or {}
                         abs_pin_x = comp_pos['x'] + pin_pos.get('x', 0) * 10 # Scale KiCad units to canvas units
                         abs_pin_y = comp_pos['y'] - pin_pos.get('y', 0) * 10 # Invert Y and scale
                         
