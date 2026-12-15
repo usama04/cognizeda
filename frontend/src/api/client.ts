@@ -3,7 +3,7 @@ import axios from 'axios';
 // Compute a sensible default API base that works behind a path prefix and with direct IP:port
 // Priority:
 // 1) VITE_API_BASE_URL (absolute or relative) if provided at build-time
-// 2) If the app is being served under "/cognizeda" (e.g., localhost/cognizeda),
+// 2) If the app is being served under "/cognizeda" (a path prefix on a shared host),
 //    call the API under "/cognizedaapi"
 // 3) Fallback to local dev default
 function resolveApiBaseUrl(): string {

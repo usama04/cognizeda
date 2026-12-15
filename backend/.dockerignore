@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.template
+__pycache__
+*.py[cod]
+.venv
+venv
+*.bak
+.pytest_cache
+.mypy_cache

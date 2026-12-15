@@ -2926,7 +2926,7 @@
   "servers": [
     {
       "url": "http://localhost:5050",
-      "description": "Develop Env"
+      "description": "Local development"
     }
   ],
   "security": []
